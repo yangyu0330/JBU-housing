@@ -49,7 +49,7 @@ type RentalData = {
 type Filter = {
   maxDepositKrw: number | null
   maxRentKrw: number | null
-  term: 'all' | 'short' | 12 | 24
+  term: 'all' | 'short' | number
   house: House | null
   minSqm: number
   maxSqm: number
@@ -115,40 +115,75 @@ type Term = {
   feeBasis: 'notice' | 'assumed'
 }
 type Rules = { year: number, terms: [Term, Term] }
-type Schedule = { weekdays: number[], add: string[], remove: string[] }
-type RentalChoice = Pair & {
-  areaCode: string
-  months: 12 | 24
+type Schedule = {
+  weekdays: number[]
+  secondWeekdays?: number[]
+  add: string[]
+  remove: string[]
+}
+type RouteInput = { dailyKrw: number | null, dailyMin: number | null }
+type Extra = {
+  label: string
+  kind: 'expense' | 'saving'
+  unitKrw: number | null
+  count: number
+}
+type DormTerm = {
+  status: 'selected' | 'pending' | 'home' | 'excluded'
+  scholarship: boolean
+  feeKrw?: number
+  scholarshipKrw?: number
+}
+type LeaseSpan = { start: string, end: string }
+type Charge = 'standard' | number | null
+type MonthEdit = { ym: string, rent?: Charge, bills?: Charge }
+type RentalChoice = Pair & RouteInput & {
+  id: string
+  areaCode: string | null
+  sampleMonths: number | null
+  spans: LeaseSpan[]
+  edits?: MonthEdit[]
   monthlyBillsKrw: number | null
-  dailyKrw: number | null
-  dailyMin: number | null
+  gapTrip?: 'home' | RouteInput
+  visitsKrw?: number | null | 'skip'
+  movingKrw?: number | null | 'skip'
+  extras?: Extra[]
 }
 type ComparisonInput = {
   schedule: Schedule
-  home: { dailyKrw: number, fixedKrw: number, dailyMin: number | null }
+  home: { dailyKrw: number, fixedKrw?: number | null, dailyMin: number | null, extras?: Extra[] }
   dorm: {
-    status: 'selected' | 'pending' | 'excluded'
-    scholarshipTerms: 0 | 1 | 2
-    visitsKrw: number | null
-    extraKrw: number
+    terms: [DormTerm, DormTerm]
     dailyMin: number | null
+    visitsKrw?: number | null
+    extras?: Extra[]
   }
   filter: Filter
   rent: {
-    monthlyBillsKrw: number
-    movingKrw: number
-    visitsKrw: number | null
-    extraKrw: number
+    monthlyBillsKrw: number | null
+    movingKrw?: number | null
+    visitsKrw?: number | null
     choices: RentalChoice[]
   }
 }
 ```
 
-`Schedule.add`와 `remove`는 두 정규학기의 시작일~종료일 안에서만 적용한다. 학기 밖 날짜는 두 목록에서 모두 거른다. 학기 중 휴일과 주말은 명시적으로 추가할 수 있다.
+### 어떻게 기본값을 적용하는가
 
-`dorm.visitsKrw`와 `rent.visitsKrw`는 각각 수경재와 자취의 연간 본가 방문 교통비다. 직접 입력의 시작값은 둘 다 `null`이다. 예상 지출이 없으면 0원, 있으면 연간 금액을 저장한다. 금액으로 방문 여부나 방학 거주지를 추론하지 않는다.
+| 입력 | 생략하거나 바꾼 경우 |
+|---|---|
+| `weekdays`, `secondWeekdays` | 2학기를 생략하면 1학기와 동일하다. 빈 배열은 해당 학기에 정기 등교가 없다는 뜻이다. 두 학기 밖의 추가·제외일은 무시한다. |
+| `dorm.terms` | 학기별 선발·대기·본가 통학·제외를 구분한다. 본가 통학은 명시적으로 선택한다. 입사비와 장학금은 개인 입력이 우선이고 없으면 해당 학기 공지값을 쓴다. |
+| `filter.term` | 과거 거래 검색에만 적용한다. 전체·단기 또는 양의 정수 개월 수다. |
+| `sampleMonths` | 양의 정수이면 해당 권역·보증금·월세·기간을 과거 거래와 대조한다. `null`은 직접 견적이다. 직접 견적에서 권역을 고르지 않으면 `areaCode: null`을 쓴다. |
+| `spans` | 실제 계약 시작일과 종료일을 모두 포함한다. 여러 구간은 겹치지 않아야 한다. 빈 배열은 기간 미정이다. |
+| `monthlyBillsKrw` | 후보 금액 → 공통값 순으로 확인한다. 둘 다 `null`이면 미정이다. 0원은 별도 청구가 없다는 뜻이다. |
+| `edits` | 월별 월세·관리비를 독립적으로 조정한다. `ym`은 YYYY-MM, 중복 불가다. `standard`는 기본 단가, 숫자는 해당 월 확정액, `null`은 미정이다. 생략한 항목은 온전한 계약 월에만 기본 단가를 적용한다. |
+| `gapTrip` | 계약 밖에 등교하는 날만 적용한다. `home`은 본가의 하루 왕복비와 시간을 재사용한다. 생략하면 해당 날짜의 경로는 미정이다. |
+| `visitsKrw`, `movingKrw` | 수경재와 자취의 본가 방문비는 독립 입력이다. 자취는 후보 입력이 있으면 공통값을 대체한다. 두 수준 모두 생략하거나 해당 후보에 `skip`을 지정하면 미반영, 명시한 `null`은 미정, 0은 지출 없음이다. 이사·중개비도 같은 규칙을 쓴다. |
+| `extras` | 선택한 항목만 담는다. 1회 금액과 양의 정수 횟수를 곱한다. 지출은 더하고 절감액은 뺀다. 켜 둔 항목의 금액이 미정이면 총액도 미정이다. |
 
-`rent.monthlyBillsKrw`는 공통 월 관리비·공과금이다. `RentalChoice.monthlyBillsKrw`는 후보별 월 합계다. `null`이면 공통값을 사용하고 0원이면 실제 0원을 쓴다. 후보를 새 사례로 교체하면 새 입력이 없는 한 `null`로 시작한다.
+`home.fixedKrw`는 통학 전용 정기권 등 연간 고정비다. 생략하면 미반영, `null`이면 미정, 0은 지출 없음이다. 통학, 수경재, 자취 각각에 `extras`를 추가할 수 있다. 계약 구간과 납부표의 동작은 [05 문서](./05_계산엔진_상세설계.md)를 따른다.
 
 **2027학년도 규칙**은 [기획서 4장](../집부대_서비스_기획서.md)의 계산 기준을 그대로 고정한다. 설정 파일에는 아래 `Rules`를 `rules` 키에, 학기별 근거 링크를 `sources` 키에 함께 저장한다.
 
@@ -177,8 +212,11 @@ type ComparisonInput = {
   "schedule": { "weekdays": [1, 2, 3, 4], "add": [], "remove": [] },
   "home": { "dailyKrw": 22000, "fixedKrw": 0, "dailyMin": 180 },
   "dorm": {
-    "status": "selected", "scholarshipTerms": 2,
-    "visitsKrw": 220000, "extraKrw": 0, "dailyMin": null
+    "terms": [
+      { "status": "selected", "scholarship": true },
+      { "status": "selected", "scholarship": true }
+    ],
+    "visitsKrw": 220000, "dailyMin": null
   },
   "filter": {
     "maxDepositKrw": 5000000, "maxRentKrw": 500000, "term": 12,
@@ -186,15 +224,17 @@ type ComparisonInput = {
   },
   "rent": {
     "monthlyBillsKrw": 80000, "movingKrw": 200000,
-    "visitsKrw": 220000, "extraKrw": 0,
+    "visitsKrw": 220000,
     "choices": [
       {
-        "areaCode": "campus_front", "months": 12,
+        "id": "rent/campus_front", "areaCode": "campus_front", "sampleMonths": 12,
+        "spans": [{ "start": "2027-03-01", "end": "2028-02-29" }],
         "depositKrw": 2000000, "rentKrw": 450000,
         "monthlyBillsKrw": null, "dailyKrw": 0, "dailyMin": null
       },
       {
-        "areaCode": "goyang", "months": 12,
+        "id": "rent/goyang", "areaCode": "goyang", "sampleMonths": 12,
+        "spans": [{ "start": "2027-03-01", "end": "2028-02-29" }],
         "depositKrw": 5000000, "rentKrw": 400000,
         "monthlyBillsKrw": null, "dailyKrw": 3000, "dailyMin": null
       }
@@ -203,19 +243,54 @@ type ComparisonInput = {
 }
 ```
 
-`choices`의 권역 코드는 중복될 수 없다. 같은 권역·기간·보증금·월세 조합이 필터를 통과했는지 확인한다. 새 자료에서는 예시 조합을 다시 검증하고 사라지면 사용자에게 다시 선택하도록 안내한다.
+후보 `id`는 고유하며 같은 권역의 조건을 복사할 수 있다. 표본에서 최초로 가져올 때 계약 시작일을 확인받아 해당 개월 수의 연속 구간을 만든다. 실제 계약이 과거 거래와 동일하다고 간주하지 않는다. 가격·기간을 변경하거나 두 구간으로 나누면 `sampleMonths = null`로 전환한다. 단순 검색 필터 변경은 직접 견적으로 바꾸는 동작과 구분한다.
+
+**학기만 계약한 가상 견적**은 학생 A의 학교 앞 단가와 같은 금액으로 계산한다. 사용자 확인에 따라 8월 말은 면제하고 다른 부분월은 전액 납부하는 예시다.
+
+```json
+{
+  "id": "rent/campus-terms", "areaCode": "campus_front", "sampleMonths": null,
+  "depositKrw": 2000000, "rentKrw": 450000, "monthlyBillsKrw": 80000,
+  "dailyKrw": 0, "dailyMin": 20,
+  "spans": [
+    { "start": "2027-03-02", "end": "2027-06-14" },
+    { "start": "2027-08-30", "end": "2027-12-10" }
+  ],
+  "edits": [
+    { "ym": "2027-03", "rent": "standard", "bills": "standard" },
+    { "ym": "2027-06", "rent": "standard", "bills": "standard" },
+    { "ym": "2027-08", "rent": 0, "bills": 0 },
+    { "ym": "2027-12", "rent": "standard", "bills": "standard" }
+  ]
+}
+```
 
 ## 4. 계산 함수와 반환값
 
 ```ts
+type MonthBill = {
+  ym: string
+  coverage: 'full' | 'partial' | 'outside'
+  rentKrw: number | null
+  billsKrw: number | null
+  usesStandardRent: boolean
+}
+type LeaseLedger = {
+  months: MonthBill[]
+  standardRentMonths: number
+  standardRentKrw: number
+  remainingRentKrw: number | null
+  uncoveredDates: string[]
+}
 type Line = { item: string, krw: number | null }
 type CostRow = {
   id: string
   lines: Line[]
   annualKrw: number | null
-  upfrontKrw: number
+  upfrontKrw: number | null
+  skipped: string[]
   refundableKrw: number
-  remainingRentKrw: number
+  remainingRentKrw: number | null
   annualMin: number | null
 }
 type Omission = {
@@ -231,6 +306,7 @@ type DormGraph = {
 }
 type Comparison = {
   rows: CostRow[]
+  ledgers: Record<string, LeaseLedger | null>
   omitted: Omission[]
   cheapestIds: string[]
   fastestIds: string[]
@@ -254,6 +330,10 @@ type RentalComparison = {
 }
 declare function filterDeals(deals: Deal[], filter: Filter): Deal[]
 declare function summarize(areas: Area[], filtered: Deal[]): AreaSummary[]
+declare function buildLeaseLedger(
+  choice: RentalChoice, windowStartYm: string, schoolDates: string[],
+  commonBillsKrw: number | null
+): LeaseLedger | null
 declare function compare(input: ComparisonInput, rules: Rules, filtered: Deal[] | null): Result
 declare function buildDormGraph(
   maxDays: number, home: ComparisonInput['home'], dormAnnualKrw: number
@@ -266,22 +346,24 @@ declare function compareRentals(
 ### 비교표와 순위
 
 - `filterDeals`를 한 번 호출해 같은 결과를 `summarize`와 `compare`에 전달한다. 표본을 읽지 못하면 `null`, 성공했지만 0건이면 `[]`다. 집계 배열은 0건인 권역까지 포함하며 화면은 1건 이상부터 표시한다.
-- 행 ID는 `home`, `dorm`, `rent/권역코드`다. `omitted`에는 두 순위에서 모두 제외할 사유만 담는다. 왕복비나 시간이 빠진 유효 후보는 `rows`에 남긴다.
-- 왕복비가 비면 `lines`의 `travel` 항목을, 본가 방문 교통비가 미정이면 `visits` 항목을 `krw: null`로 둔다. 한 항목이라도 미정이면 `annualKrw = null`이다. 입주 자금과 반환 예정 보증금은 그대로 계산한다. 모두 확인되면 `annualKrw`는 내역 합계이고 장학금만 음수다.
+- 행 ID는 `home`, `dorm` 또는 `RentalChoice.id`다. `omitted`는 해당 후보를 두 순위에서 모두 뺄 때만 쓴다. 자료 누락과 검색 조건 이탈은 `sampleMonths`가 있는 후보에만 적용한다. 직접 입력한 후보는 별도로 계산한다.
+- `ledgers[id]`에는 자취 후보별 청구표를 담는다. `windowStartYm`은 첫 학기 시작월이다. 계약 미정이면 청구표는 `null`이다. 그 밖에는 첫해 12행에 비계약 월도 `outside`로 표시한다. `standardRentKrw`는 후보의 기본 월세, `standardRentMonths`는 그 단가를 적용한 횟수다. `uncoveredDates`는 계약 밖의 등교일이다. 그 날짜의 경로가 미정이면 해당 지표를 보류한다.
+- `skipped`는 꺼 둔 부가 항목의 이름을 담는다. 이 항목은 `lines`에서 제외한다. 사용자가 켠 항목 중 비용이 미정인 내역은 `krw: null`로 남긴다. 조건이 달라지면 현재 적용 중인 값과 미반영 항목을 재생성한다.
+- 선택한 비용의 미정값이나 누락된 월 요금이 있으면 `annualKrw = null`이다. 나머지는 `lines`의 합이다. 장학금과 절감액만 음수다. 입주 자금, 남은 월세와 시간은 필요한 값이 확인된 항목별로 계산한다.
 - `rentCapsKrw`는 자취 행 ID별 월세 상한이다. 해당 행이나 비교에 포함한 통학·수경재의 지출이 미정이면 값은 `null`이다. 미선발 등으로 제외된 대안은 계산에 영향을 주지 않는다.
 - 시간 미입력은 `annualMin = null`이다. `cheapestIds`는 연간 지출이 있는 행, `fastestIds`는 시간이 있는 행에서 각각 공동 최솟값을 찾는다. 각각 후보가 두 개 미만이면 빈 배열이다. 0원과 0분은 유효하다.
 - `days`는 두 `termDays`의 합이다. `maxDays`는 모든 평일을 고르고 같은 학기 내 예외를 적용한 일수다. 대기 중에만 `ifSelected`를 채운다.
 
 ### 그래프와 지역 간 비교
 
-`buildDormGraph`는 `compare` 내부에서 수경재의 연간 지출이 확인된 결과별로 호출한다. 수경재가 없거나 지출이 미정이면 `dormGraph = null`이다. `points`의 각 점은 1일부터 `maxDays`까지 하루 간격으로 정렬한다. 현재 점은 `points[days - 1]`이다. 학생 A의 기본 입력에서 110일 점은 두 값이 2,420,000원이고, 111일 점의 통학비는 2,442,000원이다. 왕복비가 0원일 때만 `flatWinner`를 채운다.
+수경재를 두 학기 모두 이용하고 통학과 수경재의 연간 지출이 모두 확인되면 `buildDormGraph`를 호출한다. 그 외에는 `dormGraph = null`이다. `points`는 1일부터 `maxDays`까지 하루 간격이고 현재 점은 `points[days - 1]`이다. 학생 A 예시의 110일에는 두 값이 2,420,000원이고 111일에 통학비는 2,442,000원이다. 왕복비가 0원일 때만 `flatWinner`를 채운다.
 
 `compareRentals`는 서로 다른 두 자취 행이 있어야 한다. 같은 행을 두 번 고르거나, 자취가 아닌 행을 고르거나, 한 행이 제외됐다면 `null`을 반환한다. 두 행이 유효하면 입력이 확인된 항목을 각각 돌려준다.
 
 | 필드 | 기준과 누락 처리 |
 |---|---|
 | `annualDeltaKrw` | 비교 대상 지출에서 기준 지출을 뺀 값. 어느 한쪽의 연간 지출이 미정이면 `null` |
-| `monthlyPremiumKrw` | 기준과 비용이 같아질 때까지 비교 대상에 더 낼 수 있는 월세. 음수는 필요한 인하액을 뜻한다. 어느 한쪽의 연간 지출이 미정이면 `null` |
+| `monthlyPremiumKrw` | 기준과 연간 지출이 같아지는 대상의 월세 상한에서 기준의 기본 월세를 뺀 값이다. 지출이 미정이거나 대상의 기본 단가 적용 횟수가 0이면 `null`이다. |
 | `savedMin` | 기준 연간 시간에서 비교 대상 연간 시간을 뺀 분. 음수면 비교 대상이 더 오래 걸린다. 어느 한쪽의 시간이 빠지면 `null` |
 | `krwPerSavedHour` | 더 빠른 선택에 추가 지출이 있을 때만 계산한 시간당 원 단가. 비용이나 시간 미확인, 동률, 비용까지 절감되는 경우에는 `null` |
 
@@ -302,7 +384,7 @@ declare function compareRentals(
 
 ```json
 {
-  "id": "rent/goyang",
+  "id": "rent/goyang", "skipped": [],
   "lines": [
     { "item": "rent", "krw": 4800000 },
     { "item": "bills", "krw": 960000 },
