@@ -1,0 +1,50 @@
+{
+  "samsong_house": {
+    "label": "삼송역 인근 요한성당",
+    "lat": 37.6545627,
+    "lng": 126.8986236,
+    "sourceUrl": "https://findby.co.kr/details/10583-412814376131-st-652b0cc18c641f9e388b9a54"
+  },
+  "samsong_villa": {
+    "label": "삼송역 인근 요한성당",
+    "lat": 37.6545627,
+    "lng": 126.8986236,
+    "sourceUrl": "https://findby.co.kr/details/10583-412814376131-st-652b0cc18c641f9e388b9a54"
+  },
+  "samsong_officetel": {
+    "label": "삼송역 인근 요한성당",
+    "lat": 37.6545627,
+    "lng": 126.8986236,
+    "sourceUrl": "https://findby.co.kr/details/10583-412814376131-st-652b0cc18c641f9e388b9a54"
+  },
+  "wonheung_house": {
+    "label": "원흥역 1번 출구",
+    "lat": 37.6501372,
+    "lng": 126.874319,
+    "sourceUrl": "https://www.openstreetmap.org/node/3403538180"
+  },
+  "wonheung_officetel": {
+    "label": "원흥역 1번 출구",
+    "lat": 37.6501372,
+    "lng": 126.874319,
+    "sourceUrl": "https://www.openstreetmap.org/node/3403538180"
+  },
+  "baekseok_house": {
+    "label": "백석역 7번 출구",
+    "lat": 37.6432976,
+    "lng": 126.7886886,
+    "sourceUrl": "https://www.openstreetmap.org/node/3403538158"
+  },
+  "baekseok_officetel": {
+    "label": "백석역 7번 출구",
+    "lat": 37.6432976,
+    "lng": 126.7886886,
+    "sourceUrl": "https://www.openstreetmap.org/node/3403538158"
+  },
+  "daegok_villa": {
+    "label": "대곡역 대표점",
+    "lat": 37.6317813,
+    "lng": 126.8102838,
+    "sourceUrl": "https://www.openstreetmap.org/node/5937907125"
+  }
+}

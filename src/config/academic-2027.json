@@ -1,0 +1,41 @@
+{
+  "rules": {
+    "year": 2027,
+    "terms": [
+      {
+        "start": "2027-03-02",
+        "end": "2027-06-14",
+        "closed": [
+          "2027-05-03",
+          "2027-05-05",
+          "2027-05-13"
+        ],
+        "feeKrw": 1300000,
+        "scholarshipKrw": 200000,
+        "feeBasis": "notice"
+      },
+      {
+        "start": "2027-08-30",
+        "end": "2027-12-10",
+        "closed": [
+          "2027-09-14",
+          "2027-09-15",
+          "2027-09-16",
+          "2027-10-04",
+          "2027-10-11"
+        ],
+        "feeKrw": 1300000,
+        "scholarshipKrw": 200000,
+        "feeBasis": "assumed"
+      }
+    ]
+  },
+  "sources": {
+    "calendar": [
+      "https://www.joongbu.ac.kr/scheduleList.es?code_cd=SCHE001&mid=a10304030900&semester=1&year=2027",
+      "https://www.joongbu.ac.kr/scheduleList.es?code_cd=SCHE001&mid=a10304030900&semester=2&year=2027"
+    ],
+    "dorm": "https://www.joongbu.ac.kr/board.es?act=view&bid=0320&list_no=359823&mid=b50201000000&tag=",
+    "holidays": "https://www.data.go.kr/data/15012690/openapi.do"
+  }
+}

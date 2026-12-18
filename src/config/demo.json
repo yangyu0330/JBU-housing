@@ -1,0 +1,143 @@
+{
+  "asOf": "2026-12-19",
+  "input": {
+    "schedule": {
+      "weekdays": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "add": [],
+      "remove": []
+    },
+    "plans": [
+      {
+        "id": "home",
+        "terms": [
+          {
+            "kind": "home"
+          },
+          {
+            "kind": "home"
+          }
+        ]
+      },
+      {
+        "id": "dorm",
+        "terms": [
+          {
+            "kind": "dorm"
+          },
+          {
+            "kind": "dorm"
+          }
+        ]
+      },
+      {
+        "id": "rent/campus_front",
+        "terms": [
+          {
+            "kind": "rent",
+            "roomId": "front"
+          },
+          {
+            "kind": "rent",
+            "roomId": "front"
+          }
+        ]
+      },
+      {
+        "id": "rent/goyang",
+        "terms": [
+          {
+            "kind": "rent",
+            "roomId": "gy"
+          },
+          {
+            "kind": "rent",
+            "roomId": "gy"
+          }
+        ]
+      }
+    ],
+    "home": {
+      "dailyKrw": 22000,
+      "fixedKrw": 0,
+      "dailyMin": 180
+    },
+    "dorm": {
+      "terms": [
+        {
+          "status": "selected",
+          "scholarship": true
+        },
+        {
+          "status": "selected",
+          "scholarship": true
+        }
+      ],
+      "visitsKrw": 220000,
+      "dailyMin": null
+    },
+    "filter": {
+      "maxDepositKrw": 5000000,
+      "maxRentKrw": 500000,
+      "term": 12,
+      "house": null,
+      "minSqm": 10,
+      "maxSqm": 33
+    },
+    "rent": {
+      "monthlyBillsKrw": 80000,
+      "movingKrw": 200000,
+      "visitsKrw": 220000,
+      "choices": [
+        {
+          "id": "front",
+          "areaCode": "campus_front",
+          "source": {
+            "kind": "mode",
+            "snapshotId": "rent-20261219-v1",
+            "months": 12
+          },
+          "entry": "new",
+          "preWindowKrw": 0,
+          "spans": [
+            {
+              "start": "2027-03-01",
+              "end": "2028-02-29",
+              "cycle": "calendar"
+            }
+          ],
+          "depositKrw": 2000000,
+          "rentKrw": 450000,
+          "dailyKrw": 0,
+          "dailyMin": null
+        },
+        {
+          "id": "gy",
+          "areaCode": "goyang",
+          "source": {
+            "kind": "mode",
+            "snapshotId": "rent-20261219-v1",
+            "months": 12
+          },
+          "entry": "new",
+          "preWindowKrw": 0,
+          "spans": [
+            {
+              "start": "2027-03-01",
+              "end": "2028-02-29",
+              "cycle": "calendar"
+            }
+          ],
+          "depositKrw": 5000000,
+          "rentKrw": 400000,
+          "dailyKrw": 3000,
+          "dailyMin": null
+        }
+      ]
+    }
+  }
+}
