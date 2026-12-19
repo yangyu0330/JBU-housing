@@ -46,7 +46,7 @@ export function FundingFields({
   }
   return (
     <section className="stack">
-      <h3>
+      <h3 data-funding="" tabIndex={-1}>
         <UsersRound />
         공동 자취와 보증금
       </h3>

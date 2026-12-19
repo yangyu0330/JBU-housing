@@ -20,7 +20,7 @@ import { NoticeSource } from "@/features/planning/notices";
 import { myPart } from "@/domain/funding";
 
 export type RoomActions = {
-  openRoom: (room: RentalChoice, copy?: boolean) => void;
+  openRoom: (room: RentalChoice, copy?: boolean, focusFunding?: boolean) => void;
   removeRoom: (room: RentalChoice) => void;
 };
 export function RowDetails({

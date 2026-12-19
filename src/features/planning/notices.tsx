@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Button, Toggle } from "@/components/ui/button";
 import { CheckField, Select } from "@/components/ui/fields";
@@ -94,7 +94,16 @@ function NoticeCard({
   );
 }
 export function PublicNotices({ close, choose }: Props) {
-  const [now] = useState(Date.now);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const timer = setInterval(tick, 30000);
+    window.addEventListener("focus", tick);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", tick);
+    };
+  }, []);
   const [filter, setFilter] = useState("전체");
   const [hide, setHide] = useState(false);
   const notices = publicHousing.filter(

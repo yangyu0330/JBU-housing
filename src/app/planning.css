@@ -3,7 +3,25 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 238px), 1fr));
   gap: 10px;
 }
+.plan-fold-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.plan-fold-title svg {
+  color: var(--deep);
+}
+[data-funding] {
+  scroll-margin-top: 85px;
+}
+.projection-table td small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
 .plan-tool {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -13,9 +31,22 @@
   padding: 14px;
 }
 .plan-tool:hover,
-.plan-tool:focus-visible {
+.plan-tool:focus-within {
   border-color: var(--teal);
   background: #f9fdfc;
+}
+.plan-tool button::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  content: "";
+}
+.plan-tool button:focus-visible::after {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+.plan-tool button:focus-visible {
+  outline: none;
 }
 .plan-tool i {
   display: grid;

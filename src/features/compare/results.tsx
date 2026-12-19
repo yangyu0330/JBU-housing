@@ -340,6 +340,11 @@ export function Results({
                         {row.terms.some(
                           (leg) =>
                             leg.kind === "rent" &&
+                            input.rent.choices.some((r) => r.id === leg.roomId && r.notice),
+                        ) && <small>공공임대 가정</small>}
+                        {row.terms.some(
+                          (leg) =>
+                            leg.kind === "rent" &&
                             input.rent.choices.some((r) => r.id === leg.roomId && r.sharing),
                         ) && <small>공동 자취 · 내 몫</small>}
                         {!!row.mobility?.estimatedRides && (
@@ -458,6 +463,8 @@ export function Results({
             </section>
           )}
           <PlanningTools
+            openRoom={actions.openRoom}
+            add={actions.add}
             areas={areas}
             filtered={filtered}
             planning={planning}

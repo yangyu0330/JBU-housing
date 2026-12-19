@@ -11,12 +11,15 @@ import {
   Play,
   RotateCcw,
   School,
+  Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { Campus } from "./campus";
 import { schoolUrl, campusPoint } from "@/config/shuttles";
 import { asOf, demoInput, rules, snapshotId, sources } from "@/config";
+import { checkedOn, lhList } from "@/config/public-housing";
+import index from "@/config/rent-index-202611.json";
 import { attendance, weekdays } from "@/domain/calendar";
 import { dateLabel, shortWon } from "@/lib/format";
 import type { ComparisonInput, RentalData } from "@/domain/types";
@@ -237,6 +240,34 @@ export function Sources({
           <small className="block mt-2">
             {asOf} 수집 · {snapshotId}
           </small>
+        </section>
+        <section>
+          <h3>
+            <Wallet />
+            생활비와 계약 계획
+          </h3>
+          <p>
+            공동 자취는 보증금·월세·관리비의 본인 부담액을 계산해요. 연간 대출이자는 대출 원금에 연
+            금리와 적용 개월 수를 곱한 뒤 12로 나눠요. 내 보증금에서 대출을 뺀 금액에만 기회비용을
+            적용해요.
+          </p>
+          <p>
+            기회비용과 예상 근로소득은 연간 지출에 반영하지 않아요. 4년 비교는 현재 조건에 학년별
+            선택과 계약 잔여분을 반영한 가정이에요.
+          </p>
+          <p>
+            <a href={lhList} target="_blank" rel="noreferrer">
+              LH청약플러스
+            </a>
+            에서 {checkedOn}에 확인한 공고를 수록했어요. 입주 자격과 실제 접수 여부는 원문을
+            확인하세요.
+          </p>
+          <p>
+            <a href={index.source} target="_blank" rel="noreferrer">
+              한국부동산원 월간 시계열
+            </a>
+            의 {index.from}~{index.to} 지역별 주택종합 월세지수는 1년치 소형 주택 실거래와 구분해요.
+          </p>
         </section>
         <section>
           <h3>

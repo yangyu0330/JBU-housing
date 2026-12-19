@@ -95,7 +95,13 @@ export function YearsPanel(props: Props) {
                   <th scope="row">{rules.year + i}</th>
                   {(["A", "B"] as const).map((key) => {
                     const y = summary[key].years[i];
-                    return <td key={key}>{won(annual ? y.annualKrw : y.cumulativeKrw)}</td>;
+                    const source = rows.find((r) => r.id === y.planId);
+                    return (
+                      <td key={key}>
+                        <small>{source ? name(source) : "계획 확인"}</small>
+                        {won(annual ? y.annualKrw : y.cumulativeKrw)}
+                      </td>
+                    );
                   })}
                 </tr>
               ))}
@@ -122,7 +128,7 @@ export function YearsPanel(props: Props) {
       <div key={tab} className="stack">
         <Select
           label={tab + "안 4년 일괄 선택"}
-          value={same}
+          value={rows.some((r) => r.id === same) ? same : ""}
           options={[["", "학년별 선택"], ...rows.map((r) => [r.id, name(r)] as const)]}
           onValue={(id) => {
             if (id) setTrack(repeatPlan(id));

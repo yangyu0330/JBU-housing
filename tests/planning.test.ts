@@ -108,3 +108,59 @@ it("H04 미정 비용과 이탈한 계획의 누계를 임의로 보충하지 �
   expect(out.years.map((y) => y.cumulativeKrw)).toEqual([2464000, null, null, null]);
   expect(compareTracks(out, projectTrack(input, result, repeatPlan("home")))).toBeNull();
 });
+
+it("H04 두 방과 수경재 대기 네 조합에서 첫해가 해당 비교표와 일치한다", () => {
+  const input = demoInput();
+  for (const t of input.dorm!.terms) t.status = "pending";
+  const [a, b] = input.rent.choices;
+  a.sharing = { people: 3 };
+  a.financing = { loan: { principalKrw: 500000, rateBps: 315 }, equityRateBps: 275 };
+  b.sharing = { people: 2 };
+  b.financing = { loan: { principalKrw: 1700000, rateBps: 250 }, months: ["2027-11", "2027-12"] };
+  input.common = [{ label: "공통 월세", krw: 176667, roomId: a.id, ym: "2027-03" }];
+  input.plans.push({
+    id: "two",
+    terms: [
+      { kind: "dorm", fallback: { kind: "rent", roomId: a.id } },
+      { kind: "dorm", fallback: { kind: "rent", roomId: b.id } },
+    ],
+    extras: [{ label: "일회 장려금", kind: "saving", frequency: "once", unitKrw: 30000 }],
+  });
+  const before = structuredClone(input);
+  const { base, alternatives } = run(input);
+  expect(alternatives).toHaveLength(3);
+  for (const c of [base, ...alternatives.map((v) => v.comparison)]) {
+    for (const r of c.rows) {
+      const track = projectTrack(input, c, repeatPlan(r.id));
+      expect(track.years[0].annualKrw).toBe(r.annualKrw);
+      expect(track.years[1].oneTimeKrw).toBe(0);
+    }
+  }
+  expect(base.rows.find((r) => r.id === "two")?.entries).toHaveLength(2);
+  expect(input).toEqual(before);
+});
+
+it("H04 18개월 납부표를 이어 쓸 때와 중도에 통학을 선택할 때 잔여 6개월을 한 번만 더한다", () => {
+  const input = demoInput();
+  const room = input.rent.choices[0];
+  room.source = { kind: "manual" };
+  room.spans[0].end = "2028-08-31";
+  room.edits = [{ ym: "2028-08", rent: 0, bills: 10000 }];
+  const result = run(input).base;
+  const track = repeatPlan(front);
+  expect(projectTrack(input, result, track).years[1]).toMatchObject({
+    annualKrw: 6060000,
+    housingKrw: 5840000,
+    committedMonths: 6,
+    projectedMonths: 6,
+    carryKrw: 0,
+  });
+  track[1] = { planId: "home" };
+  expect(projectTrack(input, result, track).years[1]).toMatchObject({
+    annualKrw: 5124000,
+    housingKrw: 0,
+    committedMonths: 6,
+    projectedMonths: 0,
+    carryKrw: 2660000,
+  });
+});

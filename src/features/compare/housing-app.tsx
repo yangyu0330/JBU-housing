@@ -207,14 +207,14 @@ export function HousingApp() {
     setProblem("");
     dispatch({ type: "go", screen: "areas" });
   }
-  function openRoom(room: RentalChoice, copy = false) {
+  function openRoom(room: RentalChoice, copy = false, focusFunding = false) {
     setRoomProblem("");
-    if (!copy) return setEditor({ room });
+    if (!copy) return setEditor({ room, focusFunding });
     const clone = structuredClone(room);
     clone.id = uniqueId("room");
     clone.name = roomLabel(room, areas) + " 복사본";
     clone.source = { kind: "manual" };
-    setEditor({ room: clone, copy: true });
+    setEditor({ room: clone, copy: true, focusFunding });
   }
   function add() {
     setRoomProblem("");

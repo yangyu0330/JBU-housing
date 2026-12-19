@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DoorOpen, House, Route } from "lucide-react";
 import { Modal } from "@/components/ui/dialog";
 import { Button, Toggle } from "@/components/ui/button";
@@ -28,6 +28,7 @@ import { ApplicableDates } from "@/features/mobility/route-button";
 
 export type RoomDraft = {
   room: RentalChoice;
+  focusFunding?: boolean;
   copy?: boolean;
   blank?: boolean;
   replacing?: boolean;
@@ -47,6 +48,7 @@ type Props = RoomDraft & {
 };
 export function RoomEditor({
   room: original,
+  focusFunding,
   copy,
   blank,
   replacing,
@@ -79,6 +81,15 @@ export function RoomEditor({
   const [error, setError] = useState("");
   const [relink, setRelink] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!focusFunding) return;
+    const frame = requestAnimationFrame(() => {
+      const title = form.current?.querySelector<HTMLElement>("[data-funding]");
+      title?.focus({ preventScroll: true });
+      title?.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusFunding]);
   const prior = useRef(original);
   const calendar = attendance(input.schedule, rules);
   const assigned = calendar.byTerm.flatMap((t, i) =>

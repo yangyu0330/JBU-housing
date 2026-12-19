@@ -104,7 +104,7 @@ export function TimingPanel({ filtered, areas }: { filtered: Filtered | null; ar
         한국부동산원 월간 시계열 통계표 <ExternalLink />
       </a>
       <div className="rule-line" />
-      <h3>같은 달에 내 조건으로 계약한 사례</h3>
+      <h3>내 조건에 맞는 월별 계약 사례</h3>
       {deals ? (
         <>
           <p>
