@@ -10,7 +10,7 @@ import {
   type ShuttleTrip,
   type Stop,
 } from "./shuttle";
-import type { Point, TermNo } from "./types";
+import type { Point, TermNo, Schedule } from "./types";
 
 export type Segment = {
   fareKrw: number | null;
@@ -141,7 +141,7 @@ export function validateJourney(journey: Journey) {
       throw new Error("첫 수업과 마지막 수업의 시각을 확인해 주세요.");
   }
 }
-function personalTrips(shuttle: Shuttle, direction: Direction, term: TermNo): ShuttleTrip[] {
+export function personalTrips(shuttle: Shuttle, direction: Direction, term: TermNo): ShuttleTrip[] {
   return shuttle.services.flatMap((s) =>
     s.departMin === null || (s.term !== "both" && s.term !== term)
       ? []
@@ -233,14 +233,43 @@ function legResult(
     durationMin: sum([beforeMin, ride.waitMin, ride.rideMin, afterMin]),
   };
 }
+export function classOn(journey: Journey, date: string, term: TermNo, schedule?: Schedule) {
+  const dow = weekday(date);
+  const base = { ...journey.classes, ...journey.byWeekday?.[dow] };
+  const windows = schedule?.classWindows?.[term];
+  const window = windows?.[date] ?? windows?.[dow];
+  if (!window) return base;
+  const earlier =
+    window.includeBase &&
+    base.firstClassMin !== null &&
+    window.firstClassMin !== null &&
+    base.firstClassMin <= window.firstClassMin;
+  return {
+    ...base,
+    firstClassMin:
+      window.includeBase && base.firstClassMin === null
+        ? null
+        : earlier
+          ? base.firstClassMin
+          : window.firstClassMin,
+    lastClassMin: window.includeBase
+      ? base.lastClassMin === null || window.lastClassMin === null
+        ? null
+        : Math.max(base.lastClassMin, window.lastClassMin)
+      : window.lastClassMin,
+    walkToClassMin:
+      earlier || window.walkToClassMin === undefined ? base.walkToClassMin : window.walkToClassMin,
+  };
+}
 export function journeyDay(
   journey: Journey,
   date: string,
   term: TermNo,
   notices: readonly ShuttleTrip[] = [],
   pass = false,
+  schedule?: Schedule,
 ): JourneyDay {
-  const day = { ...journey.classes, ...journey.byWeekday?.[weekday(date)] };
+  const day = classOn(journey, date, term, schedule);
   const leg = (direction: Direction) =>
     legResult(journey[direction], direction, day, date, term, notices, pass);
   const toSchool = leg("toSchool"),

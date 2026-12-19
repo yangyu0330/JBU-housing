@@ -1,0 +1,518 @@
+{
+  "formatVersion": 1,
+  "usage": "설계 예제와 검산용 기대값. 운영 설정과 분리한다. 시연 비용과 시간은 학생이 바꿀 수 있는 가정이다.",
+  "campus": "중부대학교 고양창의캠퍼스",
+  "residence": "수경재",
+  "timezone": "Asia/Seoul",
+  "checkedOn": "2026-12-20",
+  "sources": {
+    "dorm27": {
+      "title": "2027학년도 1학기 수경재 모집 공지",
+      "url": "https://www.joongbu.ac.kr/board.es?act=view&bid=0320&list_no=359823&mid=b50201000000&tag="
+    },
+    "winter26": {
+      "title": "2026학년도 2학기 학사일정 중 2027년 2월",
+      "url": "https://www.joongbu.ac.kr/scheduleList.es?code_cd=SCHE001&mid=a10304030800&semester=2&year=2026"
+    },
+    "spring27": {
+      "title": "2027학년도 1학기 학사일정",
+      "url": "https://www.joongbu.ac.kr/scheduleList.es?code_cd=SCHE001&mid=a10304030900&semester=1&year=2027"
+    },
+    "dorm26": {
+      "title": "2026학년도 1학기 수경재 합격자 발표",
+      "url": "https://www.joongbu.ac.kr/board.es?act=view&bid=0023&list_no=330008&mid=a10504010000"
+    },
+    "spring26": {
+      "title": "2026학년도 1학기 학사일정",
+      "url": "https://www.joongbu.ac.kr/scheduleList.es?code_cd=SCHE001&mid=a10304030800&semester=1&year=2026"
+    },
+    "refund26": {
+      "title": "2026학년도 1학기 수경재 입사 및 환불 안내",
+      "url": "https://joongbu.ac.kr/board.es?act=view&bid=0320&list_no=330236&mid=b50201000000&nPage=2"
+    },
+    "rent": {
+      "title": "국토교통부 실거래가 공개시스템 조건별 자료제공",
+      "url": "https://rt.molit.go.kr/pt/xls/xls.do"
+    },
+    "flight26": {
+      "title": "항공서비스학전공 2026학년도 2학기 시간표 표본",
+      "url": "https://www.joongbu.ac.kr/menu.es?mid=c20303000000"
+    },
+    "shuttle26": {
+      "title": "고양캠퍼스 2026학년도 2학기 통학버스 운행표",
+      "url": "https://www.joongbu.ac.kr/menu.es?mid=a10107020000"
+    }
+  },
+  "terms": [
+    {
+      "term": "2027-1",
+      "status": "published_schedule",
+      "scope": "재학생 기준. 수강신청은 전체 학사일정으로, 학년별 실제 신청 시각은 별도 공지 확인이 필요하다. 생활관 신청과 납부는 모집표의 시각을 적용했다.",
+      "dorm": {
+        "source": "dorm27",
+        "applyFrom": "2026-11-30",
+        "applyBefore": "2027-02-04T17:00:00+09:00",
+        "resultsFrom": "2027-02-05T16:00:00+09:00",
+        "paymentFrom": "2027-02-05",
+        "paymentBefore": "2027-02-15T17:00:00+09:00",
+        "vacancyReviewFrom": "2027-02-16",
+        "vacancyReviewConditional": true,
+        "moveIn": [
+          "2027-02-27",
+          "2027-03-01"
+        ],
+        "residencePeriod": [
+          "2027-03-02",
+          "2027-06-14"
+        ],
+        "feeKrw": 1300000,
+        "conditionalAwardKrw": 200000,
+        "awardCondition": "한 학기 만기 퇴사 및 결격사유 없음. 식비와 방학 제외. 합격 후 기한 내 미납 시 자동 탈락.",
+        "refundRules": null,
+        "refundNote": "검토한 모집 공지에 환불 구간이 빠져 있다. 해당 학기 공지 확인 전까지 환불액 미정."
+      },
+      "registration": {
+        "source": "winter26",
+        "start": "2027-02-15",
+        "end": "2027-02-19"
+      },
+      "calendar": {
+        "source": "spring27",
+        "classStart": "2027-03-02",
+        "classEnd": "2027-06-14",
+        "correction": [
+          "2027-03-02",
+          "2027-03-08"
+        ],
+        "closedWeekdays": [
+          "2027-05-03",
+          "2027-05-05",
+          "2027-05-13"
+        ]
+      }
+    },
+    {
+      "term": "2026-1",
+      "status": "historical",
+      "scope": "과거 계약일 비교 전용. 추가합격자별 연락일은 알 수 없다.",
+      "dorm": {
+        "source": "dorm26",
+        "resultsFrom": "2026-02-06T16:00:00+09:00",
+        "paymentFrom": "2026-02-09",
+        "paymentDeadlineDate": "2026-02-13",
+        "vacancyReviewFrom": "2026-02-19",
+        "vacancyReviewConditional": true,
+        "feeKrw": 1300000,
+        "refundRules": {
+          "source": "refund26",
+          "note": "2026년 1학기 한정. 미입사자의 개관 전 환불 신청 시 전액, 개관 후 개관 일수의 1/4 경과 전에는 입사비의 3/4 환불. 개관일은 개강일 기준. 신청 서류·기한은 원문 확인."
+        }
+      },
+      "calendar": {
+        "source": "spring26",
+        "classStart": "2026-03-03",
+        "correction": [
+          "2026-03-03",
+          "2026-03-09"
+        ]
+      }
+    }
+  ],
+  "historicalExample": {
+    "term": "2026-1",
+    "source": "rent",
+    "snapshotId": "rent-20261219-v1",
+    "input": "../../public/data/rent-20261219-v1.json",
+    "signedPeriod": [
+      "2025-12-19",
+      "2026-12-18"
+    ],
+    "filter": {
+      "contract": "신규",
+      "minSqm": 10,
+      "maxSqm": 33,
+      "months": 12,
+      "leaseStartYm": [
+        "2026-02",
+        "2026-03"
+      ],
+      "maxDepositKrw": 5000000,
+      "maxRentKrw": 500000
+    },
+    "countsByMilestone": [
+      {
+        "date": "2026-02-06",
+        "areas": [
+          {
+            "areaCode": "all",
+            "before": 14,
+            "sameDay": 1,
+            "afterBeforeClass": 26,
+            "fromClassStart": 8
+          },
+          {
+            "areaCode": "campus_front",
+            "before": 3,
+            "sameDay": 0,
+            "afterBeforeClass": 9,
+            "fromClassStart": 0
+          },
+          {
+            "areaCode": "daeja_dongheon",
+            "before": 3,
+            "sameDay": 0,
+            "afterBeforeClass": 8,
+            "fromClassStart": 0
+          },
+          {
+            "areaCode": "goyang",
+            "before": 4,
+            "sameDay": 0,
+            "afterBeforeClass": 3,
+            "fromClassStart": 4
+          },
+          {
+            "areaCode": "baekseok_officetel",
+            "before": 2,
+            "sameDay": 0,
+            "afterBeforeClass": 6,
+            "fromClassStart": 3
+          }
+        ]
+      },
+      {
+        "date": "2026-02-13",
+        "areas": [
+          {
+            "areaCode": "all",
+            "before": 27,
+            "sameDay": 1,
+            "afterBeforeClass": 13,
+            "fromClassStart": 8
+          },
+          {
+            "areaCode": "campus_front",
+            "before": 6,
+            "sameDay": 0,
+            "afterBeforeClass": 6,
+            "fromClassStart": 0
+          },
+          {
+            "areaCode": "daeja_dongheon",
+            "before": 8,
+            "sameDay": 1,
+            "afterBeforeClass": 2,
+            "fromClassStart": 0
+          },
+          {
+            "areaCode": "goyang",
+            "before": 4,
+            "sameDay": 0,
+            "afterBeforeClass": 3,
+            "fromClassStart": 4
+          },
+          {
+            "areaCode": "baekseok_officetel",
+            "before": 6,
+            "sameDay": 0,
+            "afterBeforeClass": 2,
+            "fromClassStart": 3
+          }
+        ]
+      },
+      {
+        "date": "2026-02-19",
+        "areas": [
+          {
+            "areaCode": "all",
+            "before": 30,
+            "sameDay": 2,
+            "afterBeforeClass": 9,
+            "fromClassStart": 8
+          },
+          {
+            "areaCode": "campus_front",
+            "before": 7,
+            "sameDay": 1,
+            "afterBeforeClass": 4,
+            "fromClassStart": 0
+          },
+          {
+            "areaCode": "daeja_dongheon",
+            "before": 9,
+            "sameDay": 1,
+            "afterBeforeClass": 1,
+            "fromClassStart": 0
+          },
+          {
+            "areaCode": "goyang",
+            "before": 5,
+            "sameDay": 0,
+            "afterBeforeClass": 2,
+            "fromClassStart": 4
+          },
+          {
+            "areaCode": "baekseok_officetel",
+            "before": 6,
+            "sameDay": 0,
+            "afterBeforeClass": 2,
+            "fromClassStart": 3
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "all은 15개 권역 전체이며 나머지 네 권역은 부분집합이다. 각 기준일은 같은 표본을 다시 분류하므로 기준일별 건수를 합산하지 않는다.",
+      "계약 체결일 signedOn을 사용한다. 기준일 당일은 시각을 몰라 별도 분류한다. 개강 전 구간은 기준일 다음 날부터 3월 2일까지다.",
+      "임대 시작·종료 연월 차가 12개월인 계약이다. 표본에는 여러 주택 유형이 섞여 있다. 단독다가구는 계약면적, 나머지는 전용면적 기준이다.",
+      "학교 앞은 동헌로307번길로 한정한다. 거래 당사자의 학생 여부, 당시 매물 수, 미래 공급량과 추가합격 가능성은 알 수 없다.",
+      "atVacancy 순서는 추가 선발 기준일 전, 당일, 다음 날부터 개강 전날, 개강일 이후다."
+    ],
+    "rentCapChecks": [
+      {
+        "maxRentKrw": 400000,
+        "total": 14,
+        "atVacancy": [
+          10,
+          0,
+          0,
+          4
+        ]
+      },
+      {
+        "maxRentKrw": 450000,
+        "total": 33,
+        "atVacancy": [
+          21,
+          1,
+          6,
+          5
+        ]
+      },
+      {
+        "maxRentKrw": 500000,
+        "total": 49,
+        "atVacancy": [
+          30,
+          2,
+          9,
+          8
+        ]
+      }
+    ]
+  },
+  "scheduleExample": {
+    "basis": "2027-1",
+    "academicFile": "../../src/config/academic-2027.json",
+    "confirmedWeekdays": [
+      2,
+      3,
+      4
+    ],
+    "choice": {
+      "id": "mon",
+      "label": "월요일 실습",
+      "blocks": [
+        {
+          "weekday": 1,
+          "startMin": 550,
+          "endMin": 660
+        }
+      ]
+    },
+    "secondWeekdays": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "tripKrw": 22000,
+    "termHomeFixedKrw": 0,
+    "termDormVisitsKrw": 110000,
+    "paidAtEntryKrw": 0,
+    "expected": [
+      {
+        "withMonday": false,
+        "termDays": [
+          43,
+          55
+        ],
+        "termHomeKrw": 946000,
+        "annualHomeKrw": 2156000
+      },
+      {
+        "withMonday": true,
+        "termDays": [
+          57,
+          55
+        ],
+        "termHomeKrw": 1254000,
+        "annualHomeKrw": 2464000
+      }
+    ],
+    "awardCases": [
+      {
+        "scholarship": true,
+        "dormTermKrw": 1210000,
+        "maxExtraHomeKrw": 44000,
+        "maxExtraDormKrw": 264000
+      },
+      {
+        "scholarship": false,
+        "dormTermKrw": 1410000,
+        "maxExtraHomeKrw": 0,
+        "maxExtraDormKrw": 464000
+      }
+    ]
+  },
+  "fallbackExample": {
+    "basis": "2027-1 미선발 시에만 새 계약을 맺는 가정. 과거 계약에서 금액만 참고한다.",
+    "demoBase": "../../src/config/demo.json",
+    "planId": "mix/spring",
+    "terms": [
+      {
+        "kind": "dorm",
+        "fallback": {
+          "kind": "rent",
+          "roomId": "front"
+        }
+      },
+      {
+        "kind": "home"
+      }
+    ],
+    "term1Status": "pending",
+    "scholarship": true,
+    "annualDormVisitsKrw": 110000,
+    "source": {
+      "kind": "deal",
+      "snapshotId": "rent-20261219-v1",
+      "dealId": "20261219-41281-C-03654"
+    },
+    "start": "2027-03-01",
+    "end": "2028-02-29",
+    "monthlyBillsKrw": 80000,
+    "movingKrw": 200000,
+    "annualRentVisitsKrw": 220000,
+    "roomDailyKrw": 0,
+    "expected": {
+      "selected": {
+        "annualKrw": 2420000,
+        "upfrontKrw": 1300000
+      },
+      "fallback": {
+        "annualKrw": 7990000,
+        "upfrontKrw": 2730000,
+        "refundableKrw": 2000000
+      }
+    }
+  },
+  "shuttleExample": {
+    "basis": "학과 시간표와 학교 운행표를 조합한 과거 시각 예시. 탑승 이력과 실측 자료는 포함하지 않는다.",
+    "term": "2026-2",
+    "sources": [
+      "flight26",
+      "shuttle26"
+    ],
+    "noticeFile": "../../src/config/shuttle-2026-2.json",
+    "date": "2026-09-02",
+    "firstClass": "09:10",
+    "room": "C7-0328-4",
+    "stop": "삼송",
+    "direction": "toSchool",
+    "assumptions": {
+      "walkToClassMin": 11,
+      "bufferMin": 0,
+      "reachStop": "08:20"
+    },
+    "expectedRides": [
+      {
+        "depart": "08:20",
+        "arrive": "08:40",
+        "classroom": "08:51",
+        "marginMin": 19
+      },
+      {
+        "depart": "08:35",
+        "arrive": "08:55",
+        "classroom": "09:06",
+        "marginMin": 4
+      },
+      {
+        "depart": "08:40",
+        "arrive": "09:00",
+        "classroom": "09:11",
+        "marginMin": -1
+      }
+    ],
+    "lastFeasible": "08:35",
+    "latestWithBackup": "08:20",
+    "backup": "08:35"
+  },
+  "linkedExample": {
+    "basis": "2027-1 가상 학생. 백석의 2026년 계약 금액을 참고하고 이동 조건은 전부 사용자가 넣은 가정으로 둔다. 실제 방 주소와 2027년 운행 여부는 확인하지 않았다.",
+    "source": {
+      "kind": "deal",
+      "snapshotId": "rent-20261219-v1",
+      "dealId": "20261219-41285-D-03883"
+    },
+    "areaCode": "baekseok_officetel",
+    "depositKrw": 5000000,
+    "rentKrw": 500000,
+    "useFallbackTermsFrom": "fallbackExample",
+    "roomId": "baekseok-demo",
+    "classStartByWeekday": {
+      "1": "09:10",
+      "2": "10:10",
+      "3": "10:10",
+      "4": "10:10"
+    },
+    "estimatedService": {
+      "year": 2027,
+      "term": 1,
+      "weekdays": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "stop": "백석",
+      "depart": [
+        "08:15",
+        "08:25",
+        "08:35"
+      ],
+      "durationMin": 25,
+      "walkToClassMin": 11,
+      "bufferMin": 0,
+      "basis": "estimate"
+    },
+    "expectedCosts": {
+      "upfrontKrw": 5780000,
+      "annualKrw": 8590000
+    },
+    "expected": [
+      {
+        "withMonday": false,
+        "reachStop": "08:20",
+        "days": 43,
+        "backupDays": 43,
+        "singleDays": 0
+      },
+      {
+        "withMonday": true,
+        "reachStop": "08:20",
+        "days": 57,
+        "backupDays": 43,
+        "singleDays": 14
+      },
+      {
+        "withMonday": true,
+        "reachStop": "08:15",
+        "days": 57,
+        "backupDays": 57,
+        "singleDays": 0
+      }
+    ]
+  }
+}

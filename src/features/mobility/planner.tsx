@@ -64,7 +64,7 @@ function Settings({
       }
       for (const { date, term } of range.dates) {
         const hasPass = route.pass?.months.includes(date.slice(0, 7));
-        const trip = journeyDay(journey, date, term, rules.shuttles, hasPass);
+        const trip = journeyDay(journey, date, term, rules.shuttles, hasPass, range.schedule);
         if (trip.durationMin !== null && trip.durationMin > 1440)
           throw new Error(
             "왕복 시간은 하루를 넘을 수 없어요. " + date + "의 편도 시간을 확인해 주세요.",

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useContext } from "react";
+import { DecisionLinks } from "../decision/navigation";
 import { ArrowRight, ChevronRight, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
@@ -21,6 +22,7 @@ export function AreaDetail({
   snapshot,
   select,
   close,
+  savedRides,
 }: {
   area: Area;
   group: AreaSummary;
@@ -28,8 +30,10 @@ export function AreaDetail({
   snapshot: string;
   select: (r: RentalChoice, blank?: boolean) => void;
   close: () => void;
+  savedRides?: React.ReactNode;
 }) {
   const [limit, setLimit] = useState(10);
+  const jump = useContext(DecisionLinks);
   const [low, median, high] = group.rentQuartilesKrw!;
   const mode = group.mode!;
   const types = Object.entries(group.byHouse);
@@ -90,6 +94,18 @@ export function AreaDetail({
             <small>개별 거래를 선택하거나 검색 기간을 한 가지로 지정해 주세요.</small>
           )}
         </div>
+        {savedRides}
+        {jump && (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              close();
+              jump({ tab: "history", term: 1, area: area.areaCode });
+            }}
+          >
+            수경재 발표 전후 · 이 지역 대안 보기
+          </Button>
+        )}
         <Fold title="개별 거래 선택" subtitle={deals.length + "건"}>
           {deals.slice(0, limit).map((deal) => (
             <button type="button" className="deal-row" key={deal.id} onClick={() => roomFor(deal)}>

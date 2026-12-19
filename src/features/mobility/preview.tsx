@@ -10,6 +10,8 @@ import { dateLabel, dayLabels, duration, won } from "@/lib/format";
 import { clockTime } from "./class-times";
 import { ApplicableDates, ScheduleContext, type Target } from "./route-button";
 import { legLabels } from "./shuttle-editor";
+import { assessBackup } from "@/domain/shuttle-backup";
+import { RideDetail } from "../decision/ride-detail";
 
 const reason = { unknown: "도착 미확인", missed: "시간 불일치", unavailable: "해당 편 없음" };
 function DirectionSummary({ direction, leg }: { direction: Direction; leg: LegResult }) {
@@ -82,7 +84,7 @@ export function usePreviewDates({ when, route, dates: scoped, overrides }: Targe
         .filter((d) => matchingOverride(overrides ?? route.overrides, d, term)?.when === when)
         .map((date) => ({ date, term })),
     );
-    return { dates, example };
+    return { dates, example, schedule };
   }, [when, schedule, applicable, scoped, overrides, route.overrides]);
 }
 export function Preview({
@@ -104,7 +106,7 @@ export function Preview({
   const pass = !!(target.passMonths ?? route.pass?.months)?.includes(date.slice(0, 7));
   let result;
   try {
-    result = journeyDay(journey, date, term, rules.shuttles, pass);
+    result = journeyDay(journey, date, term, rules.shuttles, pass, range.schedule);
   } catch {
     return (
       <p className="error" role="alert">
@@ -123,6 +125,18 @@ export function Preview({
         ])}
         onValue={setSelected}
       />
+      {journey.toSchool.shuttle && (
+        <details className="fold">
+          <summary>등교 셔틀 한 대를 놓치면?</summary>
+          <RideDetail
+            key={date}
+            value={assessBackup(journey, date, term, rules.shuttles ?? [], range.schedule)}
+          />
+          {range.schedule?.classWindows?.[term]?.[weekday(date)] && (
+            <small>선택한 시간표의 수업 시각이 먼저 적용돼요.</small>
+          )}
+        </details>
+      )}
       {route.pass && (
         <>
           {target.passMonths === null && (

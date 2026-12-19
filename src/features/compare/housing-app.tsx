@@ -33,6 +33,11 @@ import { CandidateFilters, usePreferences } from "@/features/mobility/analysis";
 import { ScheduleContext } from "@/features/mobility/route-button";
 import { usePlanning } from "@/features/planning/state";
 import { PublicNotices } from "@/features/planning/notices";
+import { DecisionLinks, type View } from "../decision/navigation";
+import { DecisionPanel } from "../decision/decision-panel";
+import { AreaRides } from "../decision/area-rides";
+import { decisionExample } from "../decision/example";
+import type { PickDeal } from "../decision/fallback-panel";
 
 type Download =
   { status: "loading" | "error" | "version"; data: null } | { status: "ready"; data: RentalData };
@@ -102,6 +107,8 @@ function validateResult(w: Snapshot, data: RentalData | null) {
 
 type Confirm = { title: string; description: string; action: string; run: () => void };
 export function HousingApp() {
+  const [decision, setDecision] = useState<View>({ term: 1 });
+  const [quote, setQuote] = useState<Snapshot>();
   const [state, dispatch] = useReducer(reducer, initialState);
   const preferences = usePreferences();
   const planning = usePlanning();
@@ -202,6 +209,8 @@ export function HousingApp() {
         setRoomProblem("");
         setNotice("");
         preferences.reset();
+        setDecision({ term: 1 });
+        setQuote(undefined);
         planning.reset();
         setNotices(false);
         dispatch({ type: "reset" });
@@ -250,6 +259,34 @@ export function HousingApp() {
       run: () => setEditor({ room: { ...room, id: existing.id }, replacing: true }),
     });
   }
+  const pickDeal: PickDeal = (room, target, filter) => {
+    const next = structuredClone(w!);
+    if (filter) next.input.filter = filter;
+    if (target) {
+      const plan = next.input.plans.find((p) => p.id + "@" + (decision.term - 1) === target);
+      const leg = plan?.terms[decision.term - 1];
+      if (leg?.kind !== "dorm") return;
+      if (leg.fallback?.kind !== "rent") leg.fallback = { kind: "rent", roomId: "" };
+    }
+    setQuote(next);
+    setRoomProblem("");
+    setEditor({
+      room,
+      decisionTarget: target,
+      blank: room.source.kind === "manual" && !room.source.reference,
+    });
+  };
+  function jump(view: View) {
+    setDecision(view);
+    if (state.screen === "areas") dispatch({ type: "back" });
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLButtonElement>(".decision-trigger");
+        el?.focus({ preventScroll: true });
+        el?.scrollIntoView({ block: "start" });
+      }),
+    );
+  }
   function save(
     room: RentalChoice,
     home: RouteInput | undefined,
@@ -257,7 +294,11 @@ export function HousingApp() {
     targets: string[],
     relink: boolean,
   ) {
-    const next = structuredClone(w!);
+    const next = structuredClone(quote ?? w!);
+    if (editor?.decisionTarget && !targets.includes(editor.decisionTarget)) {
+      setRoomProblem("선택한 미선발 대안에 연결하려면 해당 계획을 체크해 주세요.");
+      return;
+    }
     if (home) next.input.home = { ...next.input.home, ...home };
     if (relink)
       next.input.common = next.input.common?.map((b) =>
@@ -266,7 +307,10 @@ export function HousingApp() {
     const planId = saveRoom(next, room, standalone, targets);
     const apply = !state.draft;
     if (!write(next, apply)) return;
-    if (apply) focusPlan.current = planId;
+    if (quote) {
+      setQuote(undefined);
+      jump({ ...decision, tab: "history", prefer: editor?.decisionTarget?.split("@")[0] });
+    } else if (apply) focusPlan.current = planId;
     else if (state.screen === "areas") dispatch({ type: "back" });
     setEditor(undefined);
     setRoomProblem("");
@@ -305,173 +349,232 @@ export function HousingApp() {
   const loading = status === "loading";
   const start = state.screen === "start";
   return (
-    <ScheduleContext value={w?.input.schedule}>
-      <div className={start ? "surface start" : "surface"}>
-        <Header
-          start={start}
-          demo={state.demo}
-          changed={state.changed}
-          reset={reset}
-          info={() => setInfo(true)}
-        />
-        {(status === "error" || status === "version") && !start && (
-          <div className="wrap">
-            <div className="warn data-warn" role="alert">
-              <CircleAlert />
-              <p>
-                {status === "version"
-                  ? "앱과 월세 자료의 버전이 달라요. 자료를 새로 불러온 뒤 거래를 다시 선택해 주세요."
-                  : "월세 자료를 불러오지 못했어요."}{" "}
-                통학·수경재와 직접 입력한 방은 계속 비교할 수 있어요.
-              </p>
-              <Button variant="outline" size="sm" onClick={retry}>
-                <RefreshCw />
-                월세 자료 다시 읽기
-              </Button>
-            </div>
-          </div>
-        )}
-        {notice && state.screen === "rooms" && (
-          <div role="status" className="wrap">
-            <p className="note mt-4">{notice}</p>
-          </div>
-        )}
-        {start && (
-          <Start
-            data={data}
-            begin={(demo) => dispatch({ type: "start", demo })}
-            info={() => setInfo(true)}
-          />
-        )}
-        {state.screen === "result" && view && !view.calculation && (
-          <main className="wrap workspace">
-            <section className="card stack">
-              <h1>비교 조건을 확인해 주세요</h1>
-              <p role="alert" className="error">
-                {view.message}
-              </p>
-              <Button onClick={() => dispatch({ type: "edit" })}>상세 수정</Button>
-            </section>
-          </main>
-        )}
-        {state.screen === "result" && view?.calculation && (
-          <Results
-            planning={planning}
-            preferences={preferences}
-            {...actions}
-            input={view.input}
-            calculation={view.calculation}
-            filtered={filtered}
-            chosen={chosen}
-            setScenario={(key) => dispatch({ type: "scenario", key })}
-            pair={state.pairs[state.scenario]}
-            setPair={(pair) => dispatch({ type: "pair", pair })}
-            termPair={state.termPairs[state.scenario]}
-            setTermPair={(pair) => dispatch({ type: "termPair", pair })}
-            loading={loading}
-            edit={() => {
-              rememberPair();
-              setProblem("");
-              dispatch({ type: "edit" });
-            }}
-            areas={areas}
-            info={() => setInfo(true)}
-            error={problem}
-          />
-        )}
-        {w && state.screen === "areas" && (
-          <Explorer
-            candidates={
-              view?.calculation &&
-              comparison && (
-                <>
-                  {!!view.calculation.alternatives.length && (
-                    <small>
-                      {chosen ? chosen.selectedTerms.join("·") + "학기 선발" : "미선발"} 가정
-                    </small>
-                  )}
-                  <CandidateFilters
-                    preferences={preferences}
-                    name={(row) => rowName(row, view.input, areas)}
-                    rows={comparison.rows.filter((row) => row.terms.some((l) => l.kind === "rent"))}
-                  />
-                </>
-              )
-            }
-            filter={w.input.filter}
-            update={(filter) => change((d) => (d.input.filter = filter))}
-            data={data}
-            filtered={filtered}
-            back={back}
-            select={pick}
-            add={add}
-            loading={loading}
-          />
-        )}
-        {state.draft && ["schedule", "rooms", "dorm"].includes(state.screen) && (
-          <Builder
-            {...actions}
-            key={state.screen}
-            w={state.draft}
-            areas={areas}
-            screen={state.screen}
-            error={problem}
-            next={(screen) => {
-              setNotice("");
-              setProblem("");
-              dispatch({ type: "go", screen });
-            }}
-            editing={!!state.saved}
-            back={back}
-            cancel={() => {
-              setProblem("");
-              setNotice("");
-              dispatch({ type: "cancel" });
-            }}
-            commit={() => write(state.draft!, true)}
-          />
-        )}
-        {info && (
-          <Sources
-            close={() => setInfo(false)}
+    <DecisionLinks value={state.saved && !state.draft ? jump : null}>
+      <ScheduleContext value={w?.input.schedule}>
+        <div className={start ? "surface start" : "surface"}>
+          <Header
+            start={start}
             demo={state.demo}
-            input={w ? selectedInput(w) : undefined}
+            changed={state.changed}
+            reset={reset}
+            info={() => setInfo(true)}
           />
-        )}
-        {notices && w && (
-          <PublicNotices
-            close={() => setNotices(false)}
-            choose={(room, blank) => {
-              setNotices(false);
-              setRoomProblem("");
-              setEditor({ room, blank });
-            }}
-          />
-        )}
-        {editor && w && (
-          <RoomEditor
-            {...editor}
-            parentError={roomProblem}
-            workspace={w}
-            areas={areas}
-            save={save}
-            close={() => {
-              setEditor(undefined);
-              setRoomProblem("");
-            }}
-          />
-        )}
-        {confirm && (
-          <Confirmation
-            {...confirm}
-            onClose={() => setConfirm(undefined)}
-            onConfirm={() => {
-              setConfirm(undefined);
-              confirm.run();
-            }}
-          />
-        )}
-      </div>
-    </ScheduleContext>
+          {(status === "error" || status === "version") && !start && (
+            <div className="wrap">
+              <div className="warn data-warn" role="alert">
+                <CircleAlert />
+                <p>
+                  {status === "version"
+                    ? "앱과 월세 자료의 버전이 달라요. 자료를 새로 불러온 뒤 거래를 다시 선택해 주세요."
+                    : "월세 자료를 불러오지 못했어요."}{" "}
+                  통학·수경재와 직접 입력한 방은 계속 비교할 수 있어요.
+                </p>
+                <Button variant="outline" size="sm" onClick={retry}>
+                  <RefreshCw />
+                  월세 자료 다시 읽기
+                </Button>
+              </div>
+            </div>
+          )}
+          {notice && state.screen === "rooms" && (
+            <div role="status" className="wrap">
+              <p className="note mt-4">{notice}</p>
+            </div>
+          )}
+          {start && (
+            <Start
+              decisionDemo={() => {
+                setDecision({ term: 1, tab: "cost" });
+                dispatch({ type: "decisionDemo", value: decisionExample() });
+              }}
+              data={data}
+              begin={(demo) => dispatch({ type: "start", demo })}
+              info={() => setInfo(true)}
+            />
+          )}
+          {state.screen === "result" && view && !view.calculation && (
+            <main className="wrap workspace">
+              <section className="card stack">
+                <h1>비교 조건을 확인해 주세요</h1>
+                <p role="alert" className="error">
+                  {view.message}
+                </p>
+                <Button onClick={() => dispatch({ type: "edit" })}>상세 수정</Button>
+              </section>
+            </main>
+          )}
+          {state.screen === "result" && view?.calculation && (
+            <Results
+              configured={w?.decisions}
+              decision={
+                <DecisionPanel
+                  w={state.saved!}
+                  data={data}
+                  filtered={filtered}
+                  change={change}
+                  loading={loading}
+                  view={decision}
+                  setView={setDecision}
+                  selected={chosen?.selectedTerms ?? []}
+                  scenario={(key) => dispatch({ type: "scenario", key })}
+                  edit={() => {
+                    rememberPair();
+                    setProblem("");
+                    dispatch({ type: "edit" });
+                  }}
+                  pick={pickDeal}
+                />
+              }
+              planning={planning}
+              preferences={preferences}
+              {...actions}
+              input={view.input}
+              calculation={view.calculation}
+              filtered={filtered}
+              chosen={chosen}
+              setScenario={(key) => dispatch({ type: "scenario", key })}
+              pair={state.pairs[state.scenario]}
+              setPair={(pair) => dispatch({ type: "pair", pair })}
+              termPair={state.termPairs[state.scenario]}
+              setTermPair={(pair) => dispatch({ type: "termPair", pair })}
+              loading={loading}
+              edit={() => {
+                rememberPair();
+                setProblem("");
+                dispatch({ type: "edit" });
+              }}
+              areas={areas}
+              info={() => setInfo(true)}
+              error={problem}
+            />
+          )}
+          {w && state.screen === "areas" && (
+            <Explorer
+              savedRides={
+                state.saved && !state.draft && view && comparison
+                  ? (areaCode) => (
+                      <AreaRides
+                        input={view.input}
+                        rows={comparison.rows}
+                        areas={areas}
+                        areaCode={areaCode}
+                      />
+                    )
+                  : undefined
+              }
+              candidates={
+                view?.calculation &&
+                comparison && (
+                  <>
+                    {!!view.calculation.alternatives.length && (
+                      <small>
+                        {chosen ? chosen.selectedTerms.join("·") + "학기 선발" : "미선발"} 가정
+                      </small>
+                    )}
+                    <CandidateFilters
+                      preferences={preferences}
+                      name={(row) => rowName(row, view.input, areas)}
+                      rows={comparison.rows.filter((row) =>
+                        row.terms.some((l) => l.kind === "rent"),
+                      )}
+                    />
+                    {state.saved && !state.draft && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => jump({ tab: "ride", term: decision.term })}
+                      >
+                        저장한 방별 첫 수업과 예비편 보기
+                      </Button>
+                    )}
+                  </>
+                )
+              }
+              filter={w.input.filter}
+              update={(filter) => change((d) => (d.input.filter = filter))}
+              data={data}
+              filtered={filtered}
+              back={back}
+              select={pick}
+              add={add}
+              loading={loading}
+            />
+          )}
+          {state.draft && ["schedule", "rooms", "dorm"].includes(state.screen) && (
+            <Builder
+              {...actions}
+              key={state.screen}
+              w={state.draft}
+              areas={areas}
+              screen={state.screen}
+              error={problem}
+              next={(screen) => {
+                setNotice("");
+                setProblem("");
+                dispatch({ type: "go", screen });
+              }}
+              editing={!!state.saved}
+              back={back}
+              cancel={() => {
+                setProblem("");
+                setNotice("");
+                dispatch({ type: "cancel" });
+              }}
+              commit={() => {
+                const draft = state.draft!;
+                if (
+                  write(draft, true) &&
+                  !state.saved &&
+                  !draft.decisions?.[1]?.courses.length &&
+                  draft.decisions?.[2]?.courses.length
+                )
+                  setDecision({ term: 2, tab: "cost" });
+              }}
+            />
+          )}
+          {info && (
+            <Sources
+              close={() => setInfo(false)}
+              demo={state.demo}
+              input={w ? selectedInput(w) : undefined}
+            />
+          )}
+          {notices && w && (
+            <PublicNotices
+              close={() => setNotices(false)}
+              choose={(room, blank) => {
+                setNotices(false);
+                setRoomProblem("");
+                setEditor({ room, blank });
+              }}
+            />
+          )}
+          {editor && w && (
+            <RoomEditor
+              {...editor}
+              parentError={roomProblem}
+              workspace={quote ?? w}
+              areas={areas}
+              save={save}
+              close={() => {
+                setEditor(undefined);
+                setQuote(undefined);
+                setRoomProblem("");
+              }}
+            />
+          )}
+          {confirm && (
+            <Confirmation
+              {...confirm}
+              onClose={() => setConfirm(undefined)}
+              onConfirm={() => {
+                setConfirm(undefined);
+                confirm.run();
+              }}
+            />
+          )}
+        </div>
+      </ScheduleContext>
+    </DecisionLinks>
   );
 }

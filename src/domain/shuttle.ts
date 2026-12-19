@@ -62,7 +62,7 @@ export function runsOn(trip: ShuttleTrip, date: string, term: TermNo) {
 
 // A published departure alone does not establish an arrival. A user-provided
 // ride duration is always an estimate unless the timetable supplies it.
-function arrival(trip: ShuttleTrip, estimate?: number | null) {
+export function arrival(trip: ShuttleTrip, estimate?: number | null) {
   const duration = trip.durationMin ?? estimate;
   const at = trip.arriveMin ?? (duration == null ? null : trip.departMin + duration);
   if (at === null || at <= trip.departMin || at >= 1440) return null;

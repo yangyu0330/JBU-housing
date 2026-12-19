@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { CourseSetup } from "../decision/course-editor";
+import { DecisionDates } from "../decision/timeline";
 import {
   ArrowLeft,
   ArrowRight,
@@ -133,8 +135,9 @@ function FirstStep({ w, change, areas }: Section) {
         <p className="muted">
           정규학기만 계산해요. 공휴일은 자동으로 빼고 시험 주간에는 같은 요일로 계산해요.
         </p>
-        <Weekdays schedule={w.input.schedule} change={change} />
+        <Weekdays schedule={w.input.schedule} change={change} configured={w.decisions} />
         <DateExceptions schedule={w.input.schedule} change={change} />
+        <CourseSetup w={w} change={change} />
       </section>
       {usesHome(w) && <HomeFields w={w} change={change} areas={areas} />}
     </>
@@ -160,6 +163,8 @@ function DormStep({ w, change, areas }: Section) {
         function update(values: Partial<DormTerm>) {
           change((d) => {
             Object.assign(d.input.dorm!.terms[i], values);
+            if (values.scholarship !== undefined && d.decisions?.[t])
+              delete d.decisions[t].scholarship;
           });
         }
         const fee = term.feeKrw ?? rule.feeKrw;
@@ -186,6 +191,7 @@ function DormStep({ w, change, areas }: Section) {
             <small>
               {dateLabel(rule.start)} ~ {dateLabel(rule.end)} · 식비와 방학 별도
             </small>
+            {t === 1 && <DecisionDates entry={term} />}
             <div className="segmented">
               {(
                 [
@@ -449,6 +455,19 @@ export function Builder(props: Props) {
         return fail("비교할 방식을 하나 이상 골라 주세요.", "#modes button");
       if (!attendance(w.input.schedule, rules).days)
         return fail("등교일을 하루 이상 선택해 주세요.", "#days button");
+      for (const day of w.input.schedule.add) {
+        const times = w.input.schedule.classWindows?.[day <= rules.terms[0].end ? 1 : 2]?.[day];
+        if (
+          times &&
+          times.firstClassMin !== null &&
+          times.lastClassMin !== null &&
+          times.firstClassMin >= times.lastClassMin
+        )
+          return fail(
+            day + " 보강 종료는 시작보다 늦어야 해요.",
+            'input[aria-label="' + day + ' 보강일 마지막 종료"]',
+          );
+      }
     }
     if (screen === "rooms" && w.input.filter.minSqm > w.input.filter.maxSqm)
       return fail("최소 면적이 최대 면적보다 커요.", 'input[aria-label="최소 면적"]');

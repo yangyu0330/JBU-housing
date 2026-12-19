@@ -136,6 +136,7 @@ export function CustomPlans({ w, change, areas }: { w: Snapshot; change: Change;
 }
 
 export function FallbackPicker({
+  onNewRoom,
   input,
   areas,
   p,
@@ -147,6 +148,7 @@ export function FallbackPicker({
   p: Plan;
   index: number;
   change: Change;
+  onNewRoom?: () => void;
 }) {
   const leg = p.terms[index];
   if (leg.kind !== "dorm" || input.dorm?.terms[index].status === "selected") return null;
@@ -164,11 +166,13 @@ export function FallbackPicker({
       inactive={attendance(input.schedule, rules).termDays[index] === 0}
       leg={leg.fallback ?? blankLeg()}
       onChange={(next) =>
-        change((w) => {
-          const plan = w.input.plans.find((x) => x.id === p.id)!;
-          plan.terms[index] = { kind: "dorm", fallback: next as Stay };
-          delete plan.passMonths;
-        })
+        next.kind === "rent" && !next.roomId && onNewRoom
+          ? onNewRoom()
+          : change((w) => {
+              const plan = w.input.plans.find((x) => x.id === p.id)!;
+              plan.terms[index] = { kind: "dorm", fallback: next as Stay };
+              delete plan.passMonths;
+            })
       }
     />
   );

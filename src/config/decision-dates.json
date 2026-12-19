@@ -1,0 +1,97 @@
+{
+  "campus": "중부대학교 고양창의캠퍼스",
+  "checkedOn": "2026-12-20",
+  "timezone": "Asia/Seoul",
+  "sources": {
+    "dorm27": {
+      "title": "2027학년도 1학기 수경재 모집 공지",
+      "url": "https://www.joongbu.ac.kr/board.es?act=view&bid=0320&list_no=359823&mid=b50201000000&tag="
+    },
+    "winter26": {
+      "title": "2026학년도 2학기 학사일정 중 2027년 2월",
+      "url": "https://www.joongbu.ac.kr/scheduleList.es?code_cd=SCHE001&mid=a10304030800&semester=2&year=2026"
+    },
+    "spring27": {
+      "title": "2027학년도 1학기 학사일정",
+      "url": "https://www.joongbu.ac.kr/scheduleList.es?code_cd=SCHE001&mid=a10304030900&semester=1&year=2027"
+    },
+    "dorm26": {
+      "title": "2026학년도 1학기 수경재 합격자 발표",
+      "url": "https://www.joongbu.ac.kr/board.es?act=view&bid=0023&list_no=330008&mid=a10504010000"
+    },
+    "spring26": {
+      "title": "2026학년도 1학기 학사일정",
+      "url": "https://www.joongbu.ac.kr/scheduleList.es?code_cd=SCHE001&mid=a10304030800&semester=1&year=2026"
+    },
+    "rent": {
+      "title": "국토교통부 실거래가 공개시스템 조건별 자료제공",
+      "url": "https://rt.molit.go.kr/pt/xls/xls.do"
+    },
+    "flight26": {
+      "title": "항공서비스학전공 2026학년도 2학기 시간표 표본",
+      "url": "https://www.joongbu.ac.kr/menu.es?mid=c20303000000"
+    },
+    "shuttle26": {
+      "title": "고양캠퍼스 2026학년도 2학기 통학버스 운행표",
+      "url": "https://www.joongbu.ac.kr/menu.es?mid=a10107020000"
+    }
+  },
+  "current": {
+    "term": "2027-1",
+    "status": "published_schedule",
+    "scope": "재학생 기준. 수강신청은 전체 학사일정으로, 학년별 실제 신청 시각은 별도 공지 확인이 필요하다. 생활관 신청과 납부는 모집표의 시각을 적용했다.",
+    "dorm": {
+      "source": "dorm27",
+      "applyFrom": "2026-11-30",
+      "applyBefore": "2027-02-04T17:00:00+09:00",
+      "resultsFrom": "2027-02-05T16:00:00+09:00",
+      "paymentFrom": "2027-02-05",
+      "paymentBefore": "2027-02-15T17:00:00+09:00",
+      "vacancyReviewFrom": "2027-02-16",
+      "vacancyReviewConditional": true,
+      "moveIn": [
+        "2027-02-27",
+        "2027-03-01"
+      ],
+      "residencePeriod": [
+        "2027-03-02",
+        "2027-06-14"
+      ],
+      "feeKrw": 1300000,
+      "conditionalAwardKrw": 200000,
+      "awardCondition": "한 학기 만기 퇴사 및 결격사유 없음. 식비와 방학 제외. 합격 후 기한 내 미납 시 자동 탈락.",
+      "refundRules": null,
+      "refundNote": "검토한 모집 공지에 환불 구간이 빠져 있다. 해당 학기 공지 확인 전까지 환불액 미정."
+    },
+    "registration": {
+      "source": "winter26",
+      "start": "2027-02-15",
+      "end": "2027-02-19"
+    },
+    "calendar": {
+      "source": "spring27",
+      "classStart": "2027-03-02",
+      "classEnd": "2027-06-14",
+      "correction": [
+        "2027-03-02",
+        "2027-03-08"
+      ],
+      "closedWeekdays": [
+        "2027-05-03",
+        "2027-05-05",
+        "2027-05-13"
+      ]
+    }
+  },
+  "history": {
+    "term": "2026-1",
+    "results": "2026-02-06",
+    "deadline": "2026-02-13",
+    "extra": "2026-02-19",
+    "start": "2026-03-03",
+    "months": [
+      "2026-02",
+      "2026-03"
+    ]
+  }
+}

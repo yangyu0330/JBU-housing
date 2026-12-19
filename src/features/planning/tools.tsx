@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useContext } from "react";
+import { DecisionLinks } from "../decision/navigation";
 import {
   BriefcaseBusiness,
   CalendarDays,
@@ -67,6 +68,7 @@ export function PlanningTools({
 }: Props) {
   const [panel, open] = useState<"work" | "years" | "timing">();
   const close = () => open(undefined);
+  const jump = useContext(DecisionLinks);
   const { rows } = result;
   const rooms = input.rent.choices.filter((r) =>
     rows.some((row) => Object.hasOwn(result.ledgers[row.id], r.id)),
@@ -143,6 +145,17 @@ export function PlanningTools({
       </div>
       {panel === "timing" && (
         <Modal title="계약 시기 분석" onClose={close} wide>
+          {jump && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                close();
+                jump({ tab: "history", term: 1 });
+              }}
+            >
+              수경재 발표 전후 계약 보기
+            </Button>
+          )}
           <TimingPanel areas={areas} filtered={filtered} />
         </Modal>
       )}

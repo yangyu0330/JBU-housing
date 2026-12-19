@@ -1,0 +1,328 @@
+.intro-actions .decision-start {
+  font-size: 15px;
+  min-height: 44px;
+}
+.decision-panel.card {
+  padding: 0;
+  scroll-margin-top: 84px;
+}
+.decision-trigger {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 18px 24px;
+  border-radius: 18px;
+  text-align: left;
+}
+.decision-trigger > svg {
+  color: var(--teal);
+  flex-shrink: 0;
+}
+.decision-trigger > svg:last-child {
+  margin-left: auto;
+}
+.decision-trigger span {
+  display: grid;
+  gap: 2px;
+}
+.decision-trigger strong {
+  font-size: 19px;
+}
+.decision-trigger:hover {
+  background: var(--soft);
+}
+.decision-body {
+  padding: 18px 24px 26px;
+  border-top: 1px solid var(--line);
+}
+.decision-body.stack {
+  gap: 16px;
+}
+.decision-body .stack {
+  gap: 15px;
+}
+.decision-body small {
+  display: block;
+}
+.decision-body .segmented {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.decision-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+}
+.decision-tabs button {
+  padding: 12px 4px;
+  color: var(--muted);
+  font-weight: 680;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+.decision-tabs svg {
+  width: 19px;
+}
+.decision-tabs button[aria-pressed="true"] {
+  color: var(--deep);
+  box-shadow: inset 0 -3px var(--teal);
+}
+.decision-tabs button:hover {
+  background: var(--soft);
+}
+.decision-layout {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  gap: 32px;
+}
+.decision-layout > .stack {
+  min-width: 0;
+}
+.decision-actions,
+.decision-deadline,
+.decision-pick {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.decision-deadline,
+.decision-highlight {
+  background: var(--mint);
+  color: var(--deep);
+  padding: 15px 18px;
+  border-radius: 14px;
+}
+.decision-deadline strong {
+  margin-left: auto;
+}
+.decision-deadline {
+  font-size: 15px;
+}
+.decision-highlight h3 {
+  font-size: clamp(19px, 2vw, 24px);
+  margin: 5px 0;
+  display: block;
+  color: var(--ink);
+}
+.decision-highlight small {
+  color: var(--deep);
+}
+.decision-highlight p {
+  margin-top: 4px;
+  font-size: 15px;
+}
+.decision-pick {
+  justify-content: space-between;
+}
+.decision-pick > .field {
+  flex: 1 1 300px;
+}
+.decision-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+}
+.decision-option[aria-pressed="true"] {
+  border-color: var(--teal);
+  box-shadow: inset 3px 0 var(--teal);
+  background: var(--soft);
+}
+.decision-option > span:last-child {
+  display: grid;
+  gap: 2px;
+  text-align: right;
+  font-size: 15px;
+}
+.decision-option > b {
+  flex-shrink: 0;
+}
+.decision-fields,
+.decision-quotes,
+.decision-buckets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.decision-fields {
+  grid-template-columns: minmax(78px, 1fr) repeat(2, minmax(0, 1.25fr));
+}
+.decision-fields input[type="time"] {
+  padding-inline: 6px;
+}
+.decision-fields .field select {
+  padding-inline: 7px 24px;
+}
+.decision-quotes {
+  grid-template-columns: repeat(auto-fit, minmax(min(172px, 100%), 1fr));
+}
+.decision-quote {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+.decision-quote b {
+  color: var(--teal);
+}
+.decision-quote span {
+  font-size: 14px;
+}
+.decision-buckets {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.decision-buckets .btn {
+  flex-direction: column;
+  font-size: 13px;
+  padding: 9px 4px;
+  gap: 3px;
+}
+.decision-buckets strong {
+  font-size: 17px;
+}
+.decision-deal,
+.decision-trip,
+.decision-dates > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.decision-deal > div:first-child {
+  flex: 1 1 240px;
+}
+.decision-deal .note {
+  width: 100%;
+}
+.decision-dates > div,
+.decision-trip {
+  font-size: 14px;
+}
+.decision-dates > div:last-child {
+  border: 0;
+}
+.decision-body .text-link {
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.decision-body .text-link svg {
+  width: 16px;
+  flex-shrink: 0;
+}
+.decision-body > .row > .segmented {
+  flex-wrap: nowrap;
+}
+@media (max-width: 980px) {
+  .decision-layout {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .decision-layout > :nth-child(2) {
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 620px) {
+  .decision-body,
+  .decision-trigger {
+    padding: 14px;
+  }
+  .decision-trigger {
+    gap: 9px;
+  }
+  .decision-trigger strong {
+    font-size: 17px;
+  }
+  .decision-trigger small,
+  .decision-deadline {
+    font-size: 13px;
+  }
+  .decision-body .btn {
+    min-height: 44px;
+  }
+  .decision-tabs button {
+    font-size: 14px;
+    min-height: 46px;
+  }
+  .decision-tabs svg {
+    display: none;
+  }
+  .decision-deadline strong {
+    margin-left: 0;
+  }
+  .decision-option {
+    align-items: start;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .decision-option > span:last-child {
+    display: flex;
+    gap: 6px 14px;
+    flex-wrap: wrap;
+    text-align: left;
+  }
+  .decision-buckets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .decision-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .decision-fields > :first-child {
+    grid-column: 1/-1;
+  }
+  .decision-body .fields {
+    grid-template-columns: 1fr;
+  }
+  .decision-body .inset {
+    padding: 12px;
+  }
+  .decision-actions {
+    gap: 6px;
+  }
+  .decision-body .segmented {
+    display: flex;
+  }
+  .decision-body .segmented > .btn {
+    flex: 1 1 auto;
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+  .decision-body > .row > .segmented {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .decision-body > .row > .segmented > .btn {
+    min-width: 0;
+  }
+  .decision-pick .decision-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .decision-pick .decision-actions .btn {
+    min-width: 0;
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+  .decision-pick .decision-actions .btn:only-child {
+    grid-column: 1/-1;
+  }
+}

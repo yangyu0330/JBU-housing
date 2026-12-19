@@ -8,6 +8,7 @@ import type {
   RouteInput,
   RouteOverride,
   RouteSummary,
+  Schedule,
   TermNo,
   Trip,
 } from "./types";
@@ -75,12 +76,13 @@ function valuesOn(
   date: string,
   term: TermNo,
   notices: readonly ShuttleTrip[],
+  schedule: Schedule,
 ) {
   const trip = override ?? route;
   if (!trip.journey) return { fare: fareAt(route, months, date, override), minutes: trip.dailyMin };
   // A specific override already describes the out-of-pocket journey on that day.
   const pass = !override && !!route.pass && !!months?.includes(date.slice(0, 7));
-  const journey = journeyDay(trip.journey, date, term, notices, pass);
+  const journey = journeyDay(trip.journey, date, term, notices, pass, schedule);
   return { fare: journey.fareKrw, minutes: journey.durationMin, journey };
 }
 
@@ -91,6 +93,7 @@ function projectionFare(
   months: string[] | undefined,
   calendar: Attendance,
   notices: readonly ShuttleTrip[],
+  schedule: Schedule,
 ) {
   if (!route.journey && !route.pass && !route.overrides?.length) return route.dailyKrw;
   let first: number | undefined;
@@ -98,7 +101,7 @@ function projectionFare(
     for (const date of calendar.byTerm[term - 1].possibleDates) {
       const override = overrideFor(route, date, term);
       if (override === "home") return null;
-      const { fare } = valuesOn(route, months, override, date, term, notices);
+      const { fare } = valuesOn(route, months, override, date, term, notices, schedule);
       if (fare === null || (first !== undefined && first !== fare)) return null;
       first = fare;
     }
@@ -226,7 +229,15 @@ export function travel(
     };
     current.days++;
     if (!override) current.defaultDates.push(date);
-    const { fare, minutes, journey } = valuesOn(route, months, override, date, term, notices);
+    const { fare, minutes, journey } = valuesOn(
+      route,
+      months,
+      override,
+      date,
+      term,
+      notices,
+      input.schedule,
+    );
     recordDay(mobility, date, journey);
     if (minutes !== null && minutes > 1440) throw new Error("왕복 시간은 하루를 넘을 수 없어요.");
     current.krw = sum([current.krw, route.pass && !months && !override ? null : fare]);
@@ -258,7 +269,7 @@ export function travel(
   const route = routes.get(id);
   const daily =
     route && (id === "home" || id === "dorm") && legs.every((l) => l.kind === id)
-      ? projectionFare(route, confirmed.get(id), calendar, notices)
+      ? projectionFare(route, confirmed.get(id), calendar, notices, input.schedule)
       : null;
   return {
     rows,

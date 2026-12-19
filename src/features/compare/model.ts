@@ -1,4 +1,5 @@
 import { demoInput, firstYm, rules } from "@/config";
+import type { CourseDraft } from "@/domain/schedule-options";
 import { defaultFilter } from "@/domain/deals";
 import { addMonths, monthsFrom, plusDays } from "@/domain/calendar";
 import { scenarios } from "@/domain/plans";
@@ -17,6 +18,8 @@ import type {
 
 export type Mode = "home" | "dorm" | "rent";
 export type Snapshot = {
+  decisions?: Partial<Record<1 | 2, CourseDraft>>;
+  example?: boolean;
   input: ComparisonInput;
   modes: Mode[];
   hidden: string[];
@@ -282,6 +285,7 @@ export function rowName({ terms }: Pick<CostRow, "terms">, input: ComparisonInpu
 }
 
 type Action =
+  | { type: "decisionDemo"; value: Snapshot }
   | { type: "scenario"; key: string }
   | { type: "pair"; pair: Pair }
   | { type: "termPair"; pair: Pair }
@@ -312,6 +316,8 @@ function commit(state: State, saved: Snapshot): State {
 
 export function reducer(state: State, action: Action): State {
   switch (action.type) {
+    case "decisionDemo":
+      return { ...initialState, screen: "result", saved: action.value, demo: true, scenario: "1" };
     case "scenario":
       return { ...state, scenario: action.key };
     case "pair":

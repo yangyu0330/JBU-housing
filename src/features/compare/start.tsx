@@ -78,11 +78,13 @@ export function Header({
 }
 
 export function Start({
+  decisionDemo,
   begin,
   info,
   data,
 }: {
   begin: (demo: boolean) => void;
+  decisionDemo: () => void;
   info: () => void;
   data: RentalData | null;
 }) {
@@ -125,6 +127,10 @@ export function Start({
           </Button>
           <Button size="lg" variant="outline" onClick={() => begin(true)}>
             <Play className="play" />주 4일 학생 예시 보기
+          </Button>
+          <Button variant="secondary" className="decision-start" onClick={decisionDemo}>
+            <Play />
+            수강신청 전 주거 선택 예시
           </Button>
           <small>
             <LockKeyhole />

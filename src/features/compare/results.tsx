@@ -33,6 +33,7 @@ import { PlanningTools } from "@/features/planning/tools";
 import type { Planning } from "@/features/planning/state";
 
 type Actions = RoomActions & {
+  configured?: Partial<Record<1 | 2, unknown>>;
   edit: () => void;
   change: Change;
   explore: () => void;
@@ -41,6 +42,7 @@ type Actions = RoomActions & {
   info: () => void;
 };
 type Props = Actions & {
+  decision: React.ReactNode;
   planning: Planning;
   preferences: Preferences;
   input: ComparisonInput;
@@ -62,6 +64,7 @@ const statusChoices = [
   ["excluded", "미선발"],
 ] as const;
 function QuickConditions({
+  configured,
   input,
   rows,
   areas,
@@ -69,7 +72,9 @@ function QuickConditions({
   edit,
   explore,
   add,
-}: Pick<Props, "input" | "areas" | "change" | "edit" | "explore" | "add"> & { rows: CostRow[] }) {
+}: Pick<Props, "input" | "areas" | "change" | "edit" | "explore" | "add" | "configured"> & {
+  rows: CostRow[];
+}) {
   const involved = terms.filter((t) => input.plans.some((p) => p.terms[t - 1].kind === "dorm"));
   const dorm = input.dorm;
   const targets: Target[] = [];
@@ -113,7 +118,7 @@ function QuickConditions({
           상세 수정
         </Button>
       </div>
-      <Weekdays schedule={input.schedule} change={change} short />
+      <Weekdays schedule={input.schedule} change={change} short configured={configured} />
       <RouteButton quick targets={targets} />
       {involved.length > 0 && dorm && (
         <>
@@ -135,6 +140,7 @@ function QuickConditions({
                     onClick={() =>
                       change((w) => {
                         w.input.dorm!.terms[t - 1].scholarship = !term.scholarship;
+                        if (w.decisions?.[t]) delete w.decisions[t].scholarship;
                       })
                     }
                   >
@@ -189,6 +195,7 @@ function RowBadge({ row }: { row: CostRow }) {
   );
 }
 export function Results({
+  decision,
   input,
   areas,
   calculation,
@@ -324,6 +331,7 @@ export function Results({
           </div>
         </section>
       )}
+      {decision}
       <div className="result-layout">
         <QuickConditions input={input} rows={rows} areas={areas} {...actions} />
         <div className="stack result-main">

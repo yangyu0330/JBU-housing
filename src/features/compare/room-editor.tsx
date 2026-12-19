@@ -32,6 +32,7 @@ import { extraPreview } from "./extra-preview";
 import { ApplicableDates } from "@/features/mobility/route-button";
 
 export type RoomDraft = {
+  decisionTarget?: string;
   room: RentalChoice;
   focusFunding?: boolean;
   copy?: boolean;
@@ -52,6 +53,7 @@ type Props = RoomDraft & {
   parentError: string;
 };
 export function RoomEditor({
+  decisionTarget,
   room: original,
   focusFunding,
   copy,
@@ -71,13 +73,17 @@ export function RoomEditor({
   const choices = roomTargets(workspace);
   const [targets, setTargets] = useState(() =>
     choices
-      .filter((t) => t.stay.roomId === original.id || (!t.stay.roomId && !isEdit && !copy))
+      .filter((t) =>
+        decisionTarget
+          ? t.key === decisionTarget
+          : t.stay.roomId === original.id || (!t.stay.roomId && !isEdit && !copy),
+      )
       .map((t) => t.key),
   );
   const [standalone, setStandalone] = useState(
     initialPlan
       ? !workspace.hidden.includes(initialPlan.id) && workspace.modes.includes("rent")
-      : workspace.modes.includes("rent") || !targets.length,
+      : !decisionTarget && (workspace.modes.includes("rent") || !targets.length),
   );
   const [price, setPrice] = useState<{ depositKrw: number | null; rentKrw: number | null }>({
     depositKrw: blank ? null : original.depositKrw,
@@ -261,6 +267,12 @@ export function RoomEditor({
               placeholder="예) 학교 앞 A방"
             />
           </label>
+          {decisionTarget && (
+            <p className="note">
+              과거 체결 사례를 참고한 새 계약 가정이에요. 실제 입주 기간과 관리비, 미선발 시 연결할
+              계획을 확인하세요. 이미 부담할 금액은 상세 수정에서 공통 부담으로 지정하세요.
+            </p>
+          )}
           {(choices.length > 0 || !standalone) && (
             <fieldset className="inset substack">
               <legend>이 방을 쓸 계획</legend>

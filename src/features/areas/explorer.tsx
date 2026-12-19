@@ -21,6 +21,7 @@ import { MapView } from "./map";
 
 type Props = {
   candidates?: React.ReactNode;
+  savedRides?: (code: string) => React.ReactNode;
   filter: Filter;
   update: (filter: Filter) => void;
   data: RentalData | null;
@@ -40,6 +41,7 @@ export function Explorer({
   add,
   loading,
   candidates,
+  savedRides,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState(filter);
@@ -277,6 +279,7 @@ export function Explorer({
           {group && area && (
             <AreaDetail
               area={area}
+              savedRides={savedRides?.(area.areaCode)}
               group={group}
               snapshot={data.snapshotId}
               deals={filtered.deals.filter((d) => d.areaCode === area.areaCode)}

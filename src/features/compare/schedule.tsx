@@ -2,21 +2,46 @@ import { useState } from "react";
 import { CalendarPlus, Check, CalendarDays } from "lucide-react";
 import { rules } from "@/config";
 import { attendance, inTerm, weekdays } from "@/domain/calendar";
-import type { Schedule } from "@/domain/types";
+import type { ClassWindow, Schedule } from "@/domain/types";
+import { TimeInput } from "../mobility/class-times";
 import { dateLabel, dayLabels } from "@/lib/format";
 import { Button, Toggle } from "@/components/ui/button";
-import { CheckField, Fold, Remove, Select } from "@/components/ui/fields";
+import { CheckField, Fold, Numeric, Remove, Select } from "@/components/ui/fields";
 import { type Change } from "./model";
+import { Confirmation } from "@/components/ui/dialog";
 
 export function Weekdays({
   schedule,
   change,
   short = false,
+  configured,
 }: {
   schedule: Schedule;
   change: Change;
   short?: boolean;
+  configured?: Partial<Record<1 | 2, unknown>>;
 }) {
+  const [confirm, setConfirm] = useState<{ terms: (1 | 2)[]; save: () => void }>();
+  function modify(second: boolean, recipe: (s: Schedule) => void) {
+    const targets: (1 | 2)[] = second ? [2] : schedule.secondWeekdays ? [1] : [1, 2];
+    const affected = targets.filter(
+      (t) =>
+        configured?.[t] ||
+        Object.keys(schedule.classWindows?.[t] ?? {}).some((k) => !k.includes("-")),
+    );
+    const save = () =>
+      change((w) => {
+        recipe(w.input.schedule);
+        for (const t of affected) {
+          if (w.decisions) delete w.decisions[t];
+          const windows = w.input.schedule.classWindows?.[t];
+          if (windows)
+            for (const k of Object.keys(windows)) if (!k.includes("-")) delete windows[k];
+        }
+      });
+    if (affected.length) setConfirm({ terms: affected, save });
+    else save();
+  }
   const calendar = attendance(schedule, rules);
   function picks(selected: number[], second: boolean) {
     return (
@@ -27,12 +52,12 @@ export function Weekdays({
             pressed={selected.includes(n)}
             aria-label={(second ? "2학기 " : "") + dayLabels[n - 1] + "요일"}
             onClick={() =>
-              change((w) => {
+              modify(second, (s) => {
                 const days = selected.includes(n)
                   ? selected.filter((d) => d !== n)
                   : [...selected, n].sort();
-                if (second) w.input.schedule.secondWeekdays = days;
-                else w.input.schedule.weekdays = days;
+                if (second) s.secondWeekdays = days;
+                else s.weekdays = days;
               })
             }
           >
@@ -45,6 +70,21 @@ export function Weekdays({
   }
   return (
     <div className="substack" id="days">
+      {confirm && (
+        <Confirmation
+          title="요일만 다시 설정할까요?"
+          description={
+            confirm.terms.join("·") +
+            "학기의 요일별 수업 시각과 신청 후보가 초기화돼요. 보강일 시각은 유지돼요. 기존 수업을 유지하려면 취소 후 수업 편집을 이용하세요."
+          }
+          action="요일만 변경"
+          onClose={() => setConfirm(undefined)}
+          onConfirm={() => {
+            confirm.save();
+            setConfirm(undefined);
+          }}
+        />
+      )}
       <div className="row">
         <strong>{schedule.secondWeekdays ? "1학기 등교 요일" : "등교 요일"}</strong>
         <span className="accent">연 {calendar.days}일</span>
@@ -62,17 +102,75 @@ export function Weekdays({
       {!short && (
         <CheckField
           checked={!!schedule.secondWeekdays}
-          onCheck={(checked) =>
-            change((w) => {
-              if (checked) w.input.schedule.secondWeekdays = [...schedule.weekdays];
-              else delete w.input.schedule.secondWeekdays;
-            })
-          }
+          onCheck={(checked) => {
+            if (checked)
+              change((w) => {
+                w.input.schedule.secondWeekdays = [...schedule.weekdays];
+              });
+            else
+              modify(true, (s) => {
+                delete s.secondWeekdays;
+              });
+          }}
         >
           2학기 요일이 달라요
         </CheckField>
       )}
     </div>
+  );
+}
+function ExtraClass({
+  day,
+  schedule,
+  change,
+}: {
+  day: string;
+  schedule: Schedule;
+  change: Change;
+}) {
+  const term = day <= rules.terms[0].end ? 1 : 2;
+  const value = schedule.classWindows?.[term]?.[day];
+  const set = (patch?: Partial<ClassWindow>) =>
+    change((w) => {
+      const s = w.input.schedule;
+      s.classWindows ??= {};
+      const entries: Record<string, ClassWindow> = (s.classWindows[term] ??= {});
+      if (patch) entries[day] = { firstClassMin: null, lastClassMin: null, ...value, ...patch };
+      else delete entries[day];
+    });
+  return (
+    <Fold title={dateLabel(day) + " 보강 시각 (선택)"}>
+      <small>
+        이 날짜에만 요일별 수업 대신 아래 시각을 사용해요. 비워 두면 기존 시간표를 써요.
+      </small>
+      <div className="fields">
+        <TimeInput
+          label="보강일 첫 수업"
+          value={value?.firstClassMin ?? null}
+          required={!!value}
+          update={(v) => set({ firstClassMin: v })}
+        />
+        <TimeInput
+          label="보강일 마지막 종료"
+          ariaLabel={day + " 보강일 마지막 종료"}
+          value={value?.lastClassMin ?? null}
+          required={!!value}
+          update={(v) => set({ lastClassMin: v })}
+        />
+        <Numeric
+          label="보강일 하차 후 이동"
+          unit="min"
+          max={1440}
+          value={value?.walkToClassMin}
+          onValue={(v) => set({ walkToClassMin: v ?? undefined })}
+        />
+      </div>
+      {value && (
+        <Button size="sm" variant="outline" onClick={() => set()}>
+          보강 시각 초기화
+        </Button>
+      )}
+    </Fold>
   );
 }
 export function DateExceptions({ schedule, change }: { schedule: Schedule; change: Change }) {
@@ -158,14 +256,19 @@ export function DateExceptions({ schedule, change }: { schedule: Schedule; chang
             <Remove
               label={d + " 예외 삭제"}
               onClick={() =>
-                change(
-                  (w) => (w.input.schedule[key] = w.input.schedule[key].filter((a) => a !== d)),
-                )
+                change((w) => {
+                  w.input.schedule[key] = w.input.schedule[key].filter((a) => a !== d);
+                  const windows = w.input.schedule.classWindows?.[d <= rules.terms[0].end ? 1 : 2];
+                  if (windows) delete windows[d];
+                })
               }
             />
           </div>
         )),
       )}
+      {schedule.add.map((day) => (
+        <ExtraClass key={day} day={day} schedule={schedule} change={change} />
+      ))}
     </Fold>
   );
 }

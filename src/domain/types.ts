@@ -57,13 +57,27 @@ export type Term = {
 };
 export type Rules = { year: number; terms: [Term, Term]; shuttles?: ShuttleTrip[] };
 export type Schedule = {
+  classWindows?: Partial<Record<TermNo, Record<string, ClassWindow>>>;
   weekdays: number[];
   secondWeekdays?: number[];
   add: string[];
   remove: string[];
 };
+export type ClassWindow = {
+  firstClassMin: number | null;
+  lastClassMin: number | null;
+  room?: string;
+  walkToClassMin?: number | null;
+  // A new class on an existing attendance day must retain the existing journey bounds.
+  includeBase?: boolean;
+};
 export type TermNo = 1 | 2;
-export type Trip = { dailyKrw: number | null; dailyMin: number | null; journey?: Journey };
+export type Trip = {
+  dailyKrw: number | null;
+  dailyMin: number | null;
+  journey?: Journey;
+  walking?: boolean;
+};
 export type RouteOverride = {
   when: { term: TermNo; weekday?: number } | { ym: string } | { date: string };
   use: "home" | Trip;

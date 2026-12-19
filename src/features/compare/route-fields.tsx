@@ -43,7 +43,7 @@ export function TripFields({
             ariaLabel={label + " 왕복비"}
             value={trip.dailyKrw}
             required={required}
-            onValue={(dailyKrw) => update({ ...trip, dailyKrw })}
+            onValue={(dailyKrw) => update({ ...trip, dailyKrw, walking: undefined })}
           />
           <Numeric
             label="왕복 시간"
@@ -60,7 +60,8 @@ export function TripFields({
           variant="secondary"
           className="self-start"
           size="sm"
-          onClick={() => update({ ...trip, dailyKrw: 0 })}
+          aria-pressed={!!trip.walking}
+          onClick={() => update({ ...trip, dailyKrw: 0, walking: !trip.walking })}
         >
           <Footprints />
           걸어서 등교 · 0원
@@ -263,6 +264,7 @@ export function RouteFields({
               update({
                 ...route,
                 dailyKrw: null,
+                walking: undefined,
                 pass: checked
                   ? (previous ?? { months: [], monthlyKrw: null, regularKrw: route.dailyKrw })
                   : undefined,
