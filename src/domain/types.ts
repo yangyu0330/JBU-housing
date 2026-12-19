@@ -66,7 +66,7 @@ export type RouteOverride = {
 };
 export type RouteInput = Trip & {
   overrides?: RouteOverride[];
-  pass?: { monthlyKrw: number | null; months: string[] };
+  pass?: { monthlyKrw: number | null; months: string[]; regularKrw?: number | null };
 };
 export type Extra = {
   label: string;
@@ -75,6 +75,7 @@ export type Extra = {
   frequency: "once" | "manual" | "schoolDay" | "month" | "term";
   count?: number;
   months?: string[];
+  previousMonths?: string[];
 };
 export type DormTerm = {
   status: "selected" | "pending" | "excluded";
@@ -160,7 +161,15 @@ export type LeaseLedger = {
   remainingBillsKrw: number | null;
   uncoveredDates: string[];
 };
-export type Line = { item: string; krw: number | null; count?: number; unitKrw?: number | null };
+export type Timing = { termsKrw: [number | null, number | null]; otherKrw: number | null };
+export type Line = {
+  item: string;
+  krw: number | null;
+  roomId?: string;
+  count?: number;
+  unitKrw?: number | null;
+  frequency?: Extra["frequency"];
+};
 export type Entry = { placeId: string; start: string; dueKrw: number | null; depositKrw: number };
 export type ResolvedLeg = Stay | { kind: "dorm" };
 export type CostRow = {
@@ -168,6 +177,7 @@ export type CostRow = {
   terms: [ResolvedLeg, ResolvedLeg];
   entries: Entry[];
   lines: Line[];
+  timing: Timing;
   routes: RouteSummary[];
   annualKrw: number | null;
   upfrontKrw: number | null;

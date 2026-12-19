@@ -15,7 +15,10 @@ export function sum(items: (number | null)[]) {
   }
   return total;
 }
-export function parseNumber(text: string, unit: "won" | "man" | "min" | "sqm" | "count") {
+export function parseNumber(
+  text: string,
+  unit: "won" | "man" | "min" | "sqm" | "count" | "months",
+) {
   const raw = text.trim();
   if (!raw) return null;
   if (unit === "sqm") {
@@ -32,6 +35,7 @@ export function parseNumber(text: string, unit: "won" | "man" | "min" | "sqm" | 
   if (!/^\d+$/.test(raw)) throw new Error("0 이상의 정수를 입력해 주세요.");
   const n = integer(Number(raw));
   if (unit === "min" && n > 1440) throw new Error("0~1,440분으로 입력해 주세요.");
-  if (unit === "count" && n < 1) throw new Error("1 이상으로 입력해 주세요.");
+  if ((unit === "count" || unit === "months") && n < 1)
+    throw new Error("1 이상으로 입력해 주세요.");
   return n;
 }

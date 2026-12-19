@@ -1,0 +1,8 @@
+# Keep formatting and generated data reproducible on Windows and Unix.
+*.ts text eol=lf
+*.tsx text eol=lf
+*.mts text eol=lf
+*.mjs text eol=lf
+*.css text eol=lf
+*.py text eol=lf
+*.json text eol=lf

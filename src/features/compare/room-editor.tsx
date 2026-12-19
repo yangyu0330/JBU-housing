@@ -1,0 +1,445 @@
+import { useRef, useState } from "react";
+import { DoorOpen, House, Route } from "lucide-react";
+import { Modal } from "@/components/ui/dialog";
+import { Button, Toggle } from "@/components/ui/button";
+import { CheckField, Fold, Numeric, Select, reveal, validate } from "@/components/ui/fields";
+import { firstYm, rules } from "@/config";
+import { sum } from "@/domain/amounts";
+import { attendance } from "@/domain/calendar";
+import { buildLeaseLedger, chargePeriods, entryDue, refreshEdits } from "@/domain/lease";
+import { checkRoute } from "@/domain/travel";
+import type { Area, LeaseSpan, RentalChoice, RouteInput } from "@/domain/types";
+import { won } from "@/lib/format";
+import {
+  type Snapshot,
+  emptyTrip,
+  isRoomPlan,
+  roomTargets,
+  roomLabel,
+  usesHomeRoute,
+} from "./model";
+import { Billing, Spans } from "./billing";
+import { Extras, InheritedCost, MoreCosts } from "./cost-fields";
+import { RouteFields } from "./route-fields";
+
+export type RoomDraft = {
+  room: RentalChoice;
+  copy?: boolean;
+  blank?: boolean;
+  replacing?: boolean;
+};
+type Props = RoomDraft & {
+  workspace: Snapshot;
+  areas: Area[];
+  close: () => void;
+  save: (
+    room: RentalChoice,
+    home: RouteInput | undefined,
+    standalone: boolean,
+    targets: string[],
+    relink: boolean,
+  ) => void;
+  parentError: string;
+};
+export function RoomEditor({
+  room: original,
+  copy,
+  blank,
+  replacing,
+  workspace,
+  areas,
+  close,
+  save,
+  parentError,
+}: Props) {
+  const { input } = workspace;
+  const isEdit = input.rent.choices.some((c) => c.id === original.id);
+  const initialPlan = input.plans.find((p) => isRoomPlan(p, original.id));
+  const [room, setRoom] = useState(() => structuredClone(original));
+  const [home, setHome] = useState<RouteInput>(input.home ?? emptyTrip());
+  const choices = roomTargets(workspace);
+  const [targets, setTargets] = useState(() =>
+    choices
+      .filter((t) => t.stay.roomId === original.id || (!t.stay.roomId && !isEdit && !copy))
+      .map((t) => t.key),
+  );
+  const [standalone, setStandalone] = useState(
+    initialPlan
+      ? !workspace.hidden.includes(initialPlan.id) && workspace.modes.includes("rent")
+      : workspace.modes.includes("rent") || !targets.length,
+  );
+  const [price, setPrice] = useState<{ depositKrw: number | null; rentKrw: number | null }>({
+    depositKrw: blank ? null : original.depositKrw,
+    rentKrw: blank ? null : original.rentKrw,
+  });
+  const [error, setError] = useState("");
+  const [relink, setRelink] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const prior = useRef(original);
+  const calendar = attendance(input.schedule, rules);
+  const assigned = calendar.byTerm.flatMap((t, i) =>
+    standalone || choices.some((choice) => choice.index === i && targets.includes(choice.key))
+      ? t.dates
+      : [],
+  );
+  const changed =
+    original.rentKrw !== room.rentKrw ||
+    original.depositKrw !== room.depositKrw ||
+    JSON.stringify(original.spans) !== JSON.stringify(room.spans);
+  const source = changed ? { kind: "manual" as const } : original.source;
+  const linked = input.common?.filter((b) => b.roomId === room.id) ?? [];
+  const wasLinked = linked.length > 0;
+
+  const common = input.rent;
+  const moving = room.movingKrw === undefined ? common.movingKrw : room.movingKrw;
+  let ledger = null,
+    problem = "",
+    due: number | null = null,
+    paidError = "";
+  try {
+    ledger = buildLeaseLedger(room, firstYm, assigned, common.monthlyBillsKrw);
+  } catch (e) {
+    problem = (e as Error).message;
+  }
+  try {
+    due = entryDue(room, ledger, moving === undefined || moving === "skip" ? 0 : moving);
+  } catch (e) {
+    paidError = (e as Error).message;
+  }
+  const gaps = ledger?.uncoveredDates.length ?? 0;
+  const needsHome =
+    usesHomeRoute(room) || (gaps > 0 && (room.gapTrip === "home" || usesHomeRoute(room.gapTrip)));
+  const newLease = room.entry === "new";
+  const before = !!ledger && ledger.allCharges[0].ym < firstYm;
+  const needsLink =
+    wasLinked &&
+    (replacing ||
+      linked.some((b) => {
+        const current = ledger?.months.find((m) => m.ym === b.ym);
+        return (
+          !current ||
+          current.coverage === "outside" ||
+          sum([current.rentKrw, current.billsKrw]) !== b.krw ||
+          changed
+        );
+      }));
+  function patch(update: Partial<RentalChoice>) {
+    setRoom({ ...room, ...update });
+    setError("");
+    setRelink(false);
+  }
+  function setPriceField(key: "rentKrw" | "depositKrw", value: number | null) {
+    setPrice({ ...price, [key]: value });
+    if (value !== null)
+      patch({ [key]: value, ...(before && key === "rentKrw" ? { preWindowKrw: null } : {}) });
+  }
+  function spans(next: LeaseSpan[]) {
+    const after = { ...room, spans: next };
+    try {
+      after.edits = refreshEdits({ ...prior.current, edits: room.edits }, after);
+      const oldMonths = chargePeriods(prior.current.spans);
+      const newMonths = chargePeriods(next);
+      after.extras = room.extras?.map((item) =>
+        item.frequency === "month" &&
+        item.months?.some((ym) => oldMonths.has(ym) !== newMonths.has(ym))
+          ? { ...item, months: undefined, previousMonths: item.months }
+          : item,
+      );
+      const outside = next.some((s) => s.start.slice(0, 7) < firstYm);
+      if (!outside) after.preWindowKrw = 0;
+      else if (newLease) after.preWindowKrw = null;
+      prior.current = after;
+    } catch {
+      // Keep the last valid coverage until both dates in a new span are present.
+    }
+    patch(after);
+  }
+  function submit() {
+    if (!validate(form.current) || problem || paidError) return;
+    try {
+      checkRoute(room);
+      if (needsHome) checkRoute(home, true);
+      if (gaps && room.gapTrip && room.gapTrip !== "home") checkRoute(room.gapTrip);
+      if (!standalone && !targets.length)
+        throw new Error("학기별 계획에 넣을 방을 지정하거나 단독 비교를 선택해 주세요.");
+      if (needsLink && !relink) throw new Error("기존 공통 부담과의 연결을 확인해 주세요.");
+      if (price.rentKrw === null || price.depositKrw === null)
+        throw new Error("보증금과 월세를 입력해 주세요.");
+      save(
+        { ...room, source, name: room.name?.trim() || roomLabel(room, areas) },
+        needsHome ? home : undefined,
+        standalone,
+        targets,
+        needsLink && relink,
+      );
+    } catch (e) {
+      setError((e as Error).message);
+      reveal(form.current?.querySelector(".form-end") ?? null);
+    }
+  }
+  const title = copy ? "조건 복사" : replacing ? "거래 교체" : isEdit ? "계약 수정" : "자취방 추가";
+  return (
+    <Modal title={title} onClose={close} wide>
+      <form
+        className="stack editor-form"
+        noValidate
+        ref={form}
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <section className="stack">
+          <div className="row wrap-row">
+            <h3>
+              <House />
+              {room.areaCode ? roomLabel({ ...room, name: undefined }, areas) : "내가 찾은 방"}
+            </h3>
+            <span className="badge">
+              {source.kind === "manual"
+                ? "직접 설정"
+                : source.kind === "mode"
+                  ? "대표 조합 참고"
+                  : "개별 거래 참고"}
+            </span>
+          </div>
+          {source.kind !== "manual" ? (
+            <p className="muted">
+              과거 계약 가격을 참고한 견적이에요. 실제 계약일과 납부 횟수를 확인해 주세요.
+            </p>
+          ) : (
+            ((changed && original.source.kind !== "manual") || copy) && (
+              <p className="note">
+                가격이나 계약기간을 직접 설정한 가정이에요. 같은 조건의 실거래를 뜻하지 않아요.
+              </p>
+            )
+          )}
+          <label className="field">
+            방 이름
+            <input
+              aria-label="방 이름"
+              maxLength={28}
+              value={room.name ?? roomLabel(room, areas)}
+              onChange={(e) => patch({ name: e.target.value })}
+              placeholder="예) 학교 앞 A방"
+            />
+          </label>
+          {(choices.length > 0 || !standalone) && (
+            <fieldset className="inset substack">
+              <legend>이 방을 쓸 계획</legend>
+              {choices.map(({ key, label, stay }) => {
+                const other = input.rent.choices.find(
+                  (c) => c.id === stay.roomId && c.id !== original.id,
+                );
+                return (
+                  <CheckField
+                    key={key}
+                    checked={targets.includes(key)}
+                    onCheck={(checked) =>
+                      setTargets((prev) =>
+                        checked ? [...prev, key] : prev.filter((v) => v !== key),
+                      )
+                    }
+                  >
+                    {label}
+                    {other ? " · 기존 " + roomLabel(other, areas) + " 교체" : ""}
+                  </CheckField>
+                );
+              })}
+              <CheckField checked={standalone} onCheck={setStandalone}>
+                두 학기 모두 이 방을 쓰는 계획도 비교해요
+              </CheckField>
+            </fieldset>
+          )}
+          <div className="actions">
+            {(["new", "existing"] as const).map((entry) => (
+              <Toggle
+                key={entry}
+                pressed={room.entry === entry}
+                onClick={() =>
+                  patch({
+                    entry,
+                    preWindowKrw: entry === "existing" || !before ? 0 : null,
+                    paidAtEntryKrw: 0,
+                  })
+                }
+              >
+                {entry === "new" ? "새 계약" : "이미 거주 중"}
+              </Toggle>
+            ))}
+          </div>
+          <div className="fields">
+            <Numeric
+              label="보증금"
+              required
+              unit="man"
+              value={price.depositKrw}
+              onValue={(n) => setPriceField("depositKrw", n)}
+            />
+            <Numeric
+              label="월세"
+              required
+              unit="man"
+              value={price.rentKrw}
+              onValue={(n) => setPriceField("rentKrw", n)}
+            />
+          </div>
+          <InheritedCost
+            label="월 관리비·공과금"
+            value={room.monthlyBillsKrw}
+            common={common.monthlyBillsKrw}
+            bills
+            onChange={(monthlyBillsKrw) =>
+              patch({ monthlyBillsKrw: monthlyBillsKrw === "skip" ? undefined : monthlyBillsKrw })
+            }
+          />
+        </section>
+        <Spans spans={room.spans} problem={problem} update={spans} />
+        {ledger && <Billing ledger={ledger} room={room} update={(edits) => patch({ edits })} />}
+        <section className="stack">
+          <h3>
+            <Route />
+            등하교 경로
+          </h3>
+          <RouteFields route={room} label="자취방" update={(route) => patch(route)} />
+          {gaps > 0 && (
+            <div className="inset stack">
+              <p>
+                이 계약으로는 {gaps}일의 출발지가 정해지지 않았어요. 계약 구간을 추가하거나 다른
+                경로를 선택해 주세요.
+              </p>
+              <Select
+                label="계약 밖 등교 경로"
+                value={!room.gapTrip ? "unknown" : room.gapTrip === "home" ? "home" : "custom"}
+                options={[
+                  ["unknown", "미정"],
+                  ["home", "본가 통학"],
+                  ["custom", "왕복비·시간 직접 입력"],
+                ]}
+                onValue={(v) =>
+                  patch({
+                    gapTrip: v === "unknown" ? undefined : v === "home" ? "home" : emptyTrip(),
+                  })
+                }
+              />
+              {room.gapTrip && room.gapTrip !== "home" && (
+                <RouteFields
+                  route={room.gapTrip}
+                  label="계약 밖"
+                  update={(gapTrip) => patch({ gapTrip })}
+                />
+              )}
+            </div>
+          )}
+          {needsHome && (
+            <div className="inset stack">
+              <strong>본가 출발 경로</strong>
+              <RouteFields route={home} isHome label="본가" update={setHome} />
+            </div>
+          )}
+          {room.extras?.some((item) => item.previousMonths) && (
+            <p className="warn">
+              계약이 바뀌었어요. 비용 더하기에서 월별 항목의 적용 월을 확인해 주세요.
+            </p>
+          )}
+          <MoreCosts>
+            <InheritedCost
+              label="자취 본가 방문비"
+              common={common.visitsKrw}
+              value={room.visitsKrw}
+              onChange={(visitsKrw) => patch({ visitsKrw })}
+            />
+            {newLease && (
+              <InheritedCost
+                label="첫 이사·중개비"
+                common={common.movingKrw}
+                value={room.movingKrw}
+                onChange={(movingKrw) => patch({ movingKrw })}
+              />
+            )}
+            <Extras
+              scope="이 방"
+              days={assigned.length - gaps}
+              termCount={
+                calendar.byTerm.filter((t) => t.dates.some((d) => assigned.includes(d))).length
+              }
+              suggestedMonths={ledger?.months
+                .filter((m) => m.coverage !== "outside")
+                .map((m) => m.ym)}
+              items={room.extras}
+              onChange={(extras) => patch({ extras })}
+            />
+          </MoreCosts>
+        </section>
+        <section className="stack">
+          <h3>
+            <DoorOpen />
+            입주할 때 필요한 돈
+          </h3>
+          {before && newLease && (
+            <Numeric
+              label="개강 전 추가 지출"
+              value={room.preWindowKrw}
+              onValue={(preWindowKrw) => patch({ preWindowKrw })}
+              hint="이번 선택 때문에 3월 전에 추가로 든 비용만 입력해요. 학기분 선납액과 보증금은 제외해요."
+            />
+          )}
+          {newLease ? (
+            <Numeric
+              label="이미 낸 입주 금액"
+              value={room.paidAtEntryKrw ?? 0}
+              onValue={(v) => patch({ paidAtEntryKrw: v ?? 0 })}
+              placeholder="0"
+              hint="보증금과 최초 회차 월세·관리비, 이사비 중 납부한 금액이에요."
+            />
+          ) : (
+            <p className="muted">
+              거주 중인 방은 새 입주 자금이 없어요. 반환 예정 보증금만 남겨요.
+            </p>
+          )}
+          {paidError && (
+            <p role="alert" className="error" tabIndex={-1} data-invalid="true">
+              {paidError}
+            </p>
+          )}
+          <div className="note">
+            입주 잔액{" "}
+            <strong>
+              {price.depositKrw === null || price.rentKrw === null ? "미정" : won(due)}
+            </strong>{" "}
+            · 반환 예정 {won(price.depositKrw)}
+          </div>
+          {needsLink && (
+            <CheckField checked={relink} onCheck={setRelink}>
+              기간·금액이 바뀐 공통 부담의 연결을 해제하고 별도 비용으로 유지해요.
+            </CheckField>
+          )}
+          {ledger?.months.some((m) => m.rentKrw === null || m.billsKrw === null) && (
+            <p className="muted">월세·관리비 미정 항목이 있어 비용 순위를 보류해요.</p>
+          )}
+          {source.kind !== "manual" && (
+            <Fold title="참고한 자료">
+              <small>
+                {source.snapshotId} ·{" "}
+                {source.kind === "deal" ? source.dealId : source.months + "개월 대표 조합"}
+              </small>
+            </Fold>
+          )}
+        </section>
+        <div className="form-end" tabIndex={-1}>
+          {(error || parentError) && (
+            <p role="alert" className="error">
+              {error || parentError}
+            </p>
+          )}
+          <div className="actions">
+            <Button variant="outline" onClick={close}>
+              취소
+            </Button>
+            <Button type="submit">{isEdit ? "변경 적용" : "비교에 추가"}</Button>
+          </div>
+        </div>
+      </form>
+    </Modal>
+  );
+}

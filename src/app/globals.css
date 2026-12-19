@@ -1,0 +1,5 @@
+@import "tailwindcss";
+@import "./base.css";
+@import "./landing.css";
+@import "./results.css";
+@import "./forms.css";

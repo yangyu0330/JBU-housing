@@ -41,7 +41,15 @@ const data = z.strictObject({
   areas: z.array(area).length(15),
   deals: z.array(deal).length(1721),
 });
+export class DataVersionError extends Error {}
 export function parseRentalData(payload: unknown): RentalData {
+  if (
+    payload &&
+    typeof payload === "object" &&
+    (("version" in payload && payload.version !== 1) ||
+      ("snapshotId" in payload && payload.snapshotId !== snapshotId))
+  )
+    throw new DataVersionError("서로 다른 버전의 월세 자료예요.");
   const checked = data.parse(payload);
   const areas = new Set(checked.areas.map((a) => a.areaCode));
   const ids = new Set<string>();

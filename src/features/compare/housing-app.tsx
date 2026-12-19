@@ -1,0 +1,409 @@
+"use client";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { CircleAlert, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Confirmation } from "@/components/ui/dialog";
+import { rules, snapshotPath } from "@/config";
+import { filterDeals } from "@/domain/deals";
+import { compare } from "@/domain/compare";
+import type { Filtered, RentalChoice, RentalData, RouteInput } from "@/domain/types";
+import { DataVersionError, parseRentalData } from "@/lib/rental-data";
+import { Explorer } from "@/features/areas/explorer";
+import { Builder } from "./builder";
+import {
+  type Change,
+  type Snapshot,
+  deleteRoom,
+  initialState,
+  newRoom,
+  reducer,
+  roomLabel,
+  saveRoom,
+  selectedInput,
+  uniqueId,
+} from "./model";
+import { Header, Sources, Start } from "./start";
+import { Results } from "./results";
+import { type RoomDraft, RoomEditor } from "./room-editor";
+import { scenarios } from "@/domain/plans";
+import { checkPassScope } from "./pass-review";
+
+type Download =
+  { status: "loading" | "error" | "version"; data: null } | { status: "ready"; data: RentalData };
+function useRentals() {
+  const [state, setState] = useState<Download>({ status: "loading", data: null });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    async function load() {
+      try {
+        const res = await fetch(snapshotPath, {
+          signal: controller.signal,
+          cache: attempt ? "reload" : "default",
+        });
+        if (!res.ok) throw new Error("자료 응답 오류");
+        const data = parseRentalData(await res.json());
+        if (active) setState({ status: "ready", data });
+      } catch (e) {
+        if (active)
+          setState({ status: e instanceof DataVersionError ? "version" : "error", data: null });
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    // Defer until React has finished mounting so a discarded effect issues no request.
+    queueMicrotask(() => {
+      if (active) void load();
+    });
+    return () => {
+      active = false;
+      controller.abort();
+      clearTimeout(timeout);
+    };
+  }, [attempt]);
+  function retry() {
+    setState({ status: "loading", data: null });
+    setAttempt((n) => n + 1);
+  }
+  return { ...state, retry };
+}
+function deals(w: Snapshot | null, data: RentalData | null): Filtered | null {
+  if (!w || !data || w.input.filter.minSqm > w.input.filter.maxSqm) return null;
+  return { snapshotId: data.snapshotId, deals: filterDeals(data.deals, w.input.filter) };
+}
+function validateResult(w: Snapshot, data: RentalData | null) {
+  const input = selectedInput(w);
+  if (!input.plans.length) throw new Error("비교할 계획이나 자취방을 하나 이상 추가해 주세요.");
+  if (
+    input.plans.some((p) =>
+      p.terms.some(
+        (l, i) =>
+          (l.kind === "rent" && !l.roomId) ||
+          (l.kind === "dorm" &&
+            l.fallback?.kind === "rent" &&
+            !l.fallback.roomId &&
+            input.dorm?.terms[i].status !== "selected"),
+      ),
+    )
+  )
+    throw new Error("추가 예정인 방을 저장한 다음 비교해 주세요.");
+  if (input.filter.minSqm > input.filter.maxSqm)
+    throw new Error("최소 면적과 최대 면적을 확인해 주세요.");
+  compare(input, rules, deals(w, data));
+}
+
+type Confirm = { title: string; description: string; action: string; run: () => void };
+export function HousingApp() {
+  const [state, dispatch] = useReducer(reducer, initialState);
+  const [confirm, setConfirm] = useState<Confirm>();
+  const [info, setInfo] = useState(false);
+  const [editor, setEditor] = useState<RoomDraft>();
+  const [problem, setProblem] = useState("");
+  const [roomProblem, setRoomProblem] = useState("");
+  const [notice, setNotice] = useState("");
+  const { data, status, retry } = useRentals();
+  const areas = data?.areas ?? [];
+  const w = state.draft ?? state.saved;
+  const filtered = useMemo(() => deals(w, data), [w, data]);
+  const view = useMemo(() => {
+    if (!w || state.screen !== "result") return null;
+    const input = selectedInput(w);
+    try {
+      return { input, calculation: compare(input, rules, filtered) };
+    } catch (e) {
+      return {
+        input,
+        calculation: null,
+        message: e instanceof Error ? e.message : "입력한 조건을 확인해 주세요.",
+      };
+    }
+  }, [w, filtered, state.screen]);
+  const position = useRef(0);
+  const focusPlan = useRef("");
+  const lastStep = useRef(state.screen);
+  useEffect(() => {
+    if (lastStep.current === state.screen) return;
+    const from = lastStep.current;
+    lastStep.current = state.screen;
+    if (focusPlan.current) return;
+    const top = from === "areas" ? position.current : 0;
+    window.scrollTo({ top, behavior: "instant" });
+    const heading = document.querySelector("main h1");
+    if (heading instanceof HTMLElement) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }, [state.screen]);
+  useEffect(() => {
+    if (!focusPlan.current || state.screen !== "result" || editor) return;
+    const id = focusPlan.current;
+    focusPlan.current = "";
+    const timer = requestAnimationFrame(() => {
+      const row = Array.from(document.querySelectorAll<HTMLElement>("[data-plan]")).find(
+        (el) => el.dataset.plan === id,
+      );
+      row?.scrollIntoView({ block: "center" });
+      row?.querySelector<HTMLElement>("summary,button")?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(timer);
+  }, [state.saved, state.screen, editor]);
+  function write(next: Snapshot, apply = false) {
+    try {
+      if (w && next !== w) checkPassScope(w.input, next.input);
+      if (apply || (!state.draft && state.saved)) validateResult(next, data);
+      setProblem("");
+      setNotice("");
+      dispatch({ type: apply ? "apply" : "write", value: next });
+      return true;
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "조건을 확인해 주세요.";
+      if (editor) setRoomProblem(message);
+      else setProblem(message);
+      return false;
+    }
+  }
+  const change: Change = (recipe) => {
+    if (!w) return;
+    const next = structuredClone(w);
+    recipe(next);
+    write(next);
+  };
+  function reset() {
+    if (state.screen === "start") return;
+    setConfirm({
+      title: "입력한 조건을 지울까요?",
+      description: "비교 계획과 저장한 방을 모두 지우고 첫 화면으로 돌아가요.",
+      action: "지우기",
+      run: () => {
+        setProblem("");
+        setEditor(undefined);
+        setRoomProblem("");
+        setNotice("");
+        dispatch({ type: "reset" });
+        if (status === "loading") retry();
+      },
+    });
+  }
+  function explore() {
+    if (w && w.input.filter.minSqm > w.input.filter.maxSqm) {
+      const el = document.querySelector<HTMLInputElement>('input[aria-label="최소 면적"]');
+      el?.focus();
+      return;
+    }
+    position.current = window.scrollY;
+    setProblem("");
+    dispatch({ type: "go", screen: "areas" });
+  }
+  function openRoom(room: RentalChoice, copy = false) {
+    setRoomProblem("");
+    if (!copy) return setEditor({ room });
+    const clone = structuredClone(room);
+    clone.id = uniqueId("room");
+    clone.name = roomLabel(room, areas) + " 복사본";
+    clone.source = { kind: "manual" };
+    setEditor({ room: clone, copy: true });
+  }
+  function add() {
+    setRoomProblem("");
+    const room = newRoom(uniqueId("room"));
+    room.name = "자취방 " + ((w?.input.rent.choices.length ?? 0) + 1);
+    setEditor({ room, blank: true });
+  }
+  function pick(room: RentalChoice, blank = false) {
+    setRoomProblem("");
+    const existing = w!.input.rent.choices.find(
+      (r) => r.areaCode === room.areaCode && r.source.kind !== "manual",
+    );
+    if (!existing || blank) return setEditor({ room, blank });
+    const name = roomLabel(existing, areas);
+    setConfirm({
+      title: name + " 거래를 교체할까요?",
+      description:
+        "새 거래로 바꾸면 기존 방의 개별 관리비와 경로가 초기화돼요. 두 조건을 함께 보려면 기존 방에서 조건 복사를 사용하세요.",
+      action: "교체",
+      run: () => setEditor({ room: { ...room, id: existing.id }, replacing: true }),
+    });
+  }
+  function save(
+    room: RentalChoice,
+    home: RouteInput | undefined,
+    standalone: boolean,
+    targets: string[],
+    relink: boolean,
+  ) {
+    const next = structuredClone(w!);
+    if (home) next.input.home = { ...next.input.home, ...home };
+    if (relink)
+      next.input.common = next.input.common?.map((b) =>
+        b.roomId === room.id ? { label: b.label, krw: b.krw } : b,
+      );
+    const planId = saveRoom(next, room, standalone, targets);
+    const apply = !state.draft;
+    if (!write(next, apply)) return;
+    if (apply) focusPlan.current = planId;
+    else if (state.screen === "areas") dispatch({ type: "back" });
+    setEditor(undefined);
+    setRoomProblem("");
+    if (!apply) setNotice(roomLabel(room, areas) + " 조건을 저장했어요.");
+  }
+  function removeRoom(room: RentalChoice) {
+    setConfirm({
+      title: roomLabel(room, areas) + " 조건을 지울까요?",
+      description:
+        "이 방에서 살기로 한 학기는 미정으로 바뀌어요. 연결한 공통 부담은 별도 비용으로 남아요.",
+      action: "삭제",
+      run: () => {
+        const next = structuredClone(w!);
+        deleteRoom(next, room.id);
+        if (!state.draft && !selectedInput(next).plans.length) {
+          dispatch({ type: "edit" });
+          dispatch({ type: "write", value: next });
+          dispatch({ type: "go", screen: "rooms" });
+        } else write(next);
+      },
+    });
+  }
+  const actions = { change, explore, openRoom, removeRoom, add };
+  function back() {
+    setProblem("");
+    setNotice("");
+    dispatch({ type: "back" });
+  }
+  const loading = status === "loading";
+  const start = state.screen === "start";
+  return (
+    <div className={start ? "surface start" : "surface"}>
+      <Header
+        start={start}
+        demo={state.demo}
+        changed={state.changed}
+        reset={reset}
+        info={() => setInfo(true)}
+      />
+      {(status === "error" || status === "version") && !start && (
+        <div className="wrap">
+          <div className="warn data-warn" role="alert">
+            <CircleAlert />
+            <p>
+              {status === "version"
+                ? "앱과 월세 자료의 버전이 달라요. 자료를 새로 불러온 뒤 거래를 다시 선택해 주세요."
+                : "월세 자료를 불러오지 못했어요."}{" "}
+              통학·수경재와 직접 입력한 방은 계속 비교할 수 있어요.
+            </p>
+            <Button variant="outline" size="sm" onClick={retry}>
+              <RefreshCw />
+              월세 자료 다시 읽기
+            </Button>
+          </div>
+        </div>
+      )}
+      {notice && state.screen === "rooms" && (
+        <div role="status" className="wrap">
+          <p className="note mt-4">{notice}</p>
+        </div>
+      )}
+      {start && (
+        <Start
+          data={data}
+          begin={(demo) => dispatch({ type: "start", demo })}
+          info={() => setInfo(true)}
+        />
+      )}
+      {view && !view.calculation && (
+        <main className="wrap workspace">
+          <section className="card stack">
+            <h1>비교 조건을 확인해 주세요</h1>
+            <p role="alert" className="error">
+              {view.message}
+            </p>
+            <Button onClick={() => dispatch({ type: "edit" })}>상세 수정</Button>
+          </section>
+        </main>
+      )}
+      {view?.calculation && (
+        <Results
+          {...actions}
+          input={view.input}
+          calculation={view.calculation}
+          filtered={filtered}
+          key={JSON.stringify(scenarios(view.input))}
+          loading={loading}
+          edit={() => {
+            setProblem("");
+            dispatch({ type: "edit" });
+          }}
+          areas={areas}
+          info={() => setInfo(true)}
+          error={problem}
+        />
+      )}
+      {w && state.screen === "areas" && (
+        <Explorer
+          filter={w.input.filter}
+          update={(filter) => change((d) => (d.input.filter = filter))}
+          data={data}
+          filtered={filtered}
+          back={back}
+          select={pick}
+          add={add}
+          loading={loading}
+        />
+      )}
+      {state.draft && ["schedule", "rooms", "dorm"].includes(state.screen) && (
+        <Builder
+          {...actions}
+          key={state.screen}
+          w={state.draft}
+          areas={areas}
+          screen={state.screen}
+          error={problem}
+          next={(screen) => {
+            setNotice("");
+            setProblem("");
+            dispatch({ type: "go", screen });
+          }}
+          editing={!!state.saved}
+          back={back}
+          cancel={() => {
+            setProblem("");
+            setNotice("");
+            dispatch({ type: "cancel" });
+          }}
+          commit={() => write(state.draft!, true)}
+        />
+      )}
+      {info && (
+        <Sources
+          close={() => setInfo(false)}
+          demo={state.demo}
+          input={w ? selectedInput(w) : undefined}
+        />
+      )}
+      {editor && w && (
+        <RoomEditor
+          {...editor}
+          parentError={roomProblem}
+          workspace={w}
+          areas={areas}
+          save={save}
+          close={() => {
+            setEditor(undefined);
+            setRoomProblem("");
+          }}
+        />
+      )}
+      {confirm && (
+        <Confirmation
+          {...confirm}
+          onClose={() => setConfirm(undefined)}
+          onConfirm={() => {
+            setConfirm(undefined);
+            confirm.run();
+          }}
+        />
+      )}
+    </div>
+  );
+}

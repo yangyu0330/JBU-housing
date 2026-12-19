@@ -126,6 +126,9 @@ export function buildLeaseLedger(
         usesStandardRent: false,
       },
   );
+  // Totals are also rendered while the lease editor is open. Validate all known
+  // amounts even if an earlier, unconfirmed item would mask an overflow.
+  sum(months.flatMap((m) => [m.rentKrw ?? 0, m.billsKrw ?? 0]));
   const allCharges = [...charges.values()];
   const future = allCharges.filter((m) => m.ym > lastYm);
   return {

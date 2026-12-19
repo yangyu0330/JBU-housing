@@ -37,7 +37,10 @@ export function checkRoute(route: RouteInput, isHome = false) {
     if (use === "home" && isHome) throw new Error("본가 경로는 직접 입력해 주세요.");
     if (use !== "home") validateTrip(use);
   }
-  if (route.pass) nonnegative(route.pass.monthlyKrw);
+  if (route.pass) {
+    nonnegative(route.pass.monthlyKrw);
+    if (route.pass.regularKrw !== undefined) nonnegative(route.pass.regularKrw);
+  }
 }
 
 function overrideFor(route: RouteInput, date: string, term: TermNo) {
@@ -47,6 +50,31 @@ function overrideFor(route: RouteInput, date: string, term: TermNo) {
     const found = route.overrides.find((o) => whenKey(o.when) === key);
     if (found) return found.use;
   }
+}
+function fareAt(route: RouteInput, months: string[] | undefined, date: string, override?: Trip) {
+  if (override) return override.dailyKrw;
+  if (!route.pass || months?.includes(date.slice(0, 7))) return route.dailyKrw;
+  // Editors collect both fares. A legacy input with a confirmed pass may
+  // explicitly provide one daily rate for every month.
+  if (route.pass.regularKrw !== undefined) return route.pass.regularKrw;
+  return months?.length ? route.dailyKrw : null;
+}
+
+// An unselected weekday can still appear in a projection from 1 to D days.
+// With different rates on those dates there is no single break-even day.
+function projectionFare(route: RouteInput, months: string[] | undefined, calendar: Attendance) {
+  if (!route.pass && !route.overrides?.length) return route.dailyKrw;
+  let first: number | undefined;
+  for (const term of terms) {
+    for (const date of calendar.byTerm[term - 1].possibleDates) {
+      const override = overrideFor(route, date, term);
+      if (override === "home") return null;
+      const fare = fareAt(route, months, date, override);
+      if (fare === null || (first !== undefined && first !== fare)) return null;
+      first = fare;
+    }
+  }
+  return first ?? null;
 }
 const unknown: RouteInput = { dailyKrw: null, dailyMin: null };
 
@@ -70,8 +98,7 @@ export function travel(
     if (room.gapTrip && room.gapTrip !== "home") routes.set("gap/" + room.id, room.gapTrip);
   }
   const summaries = new Map<string, RouteSummary>();
-  const fares = new Map<string, Set<number | null>>();
-  const passes: Line[] = [];
+  const passes: (Line & { months?: string[] })[] = [];
   const gaps = new Map(rooms.map((r) => [r.id, new Set(ledgers[r.id]?.uncoveredDates)]));
   function startId(leg: ResolvedLeg, date: string) {
     if (leg.kind !== "rent") return leg.kind;
@@ -108,16 +135,11 @@ export function travel(
       const key = term + "/" + id;
       const current = summaries.get(key) ?? { term, routeId: id, days: 0, krw: 0, minutes: 0 };
       current.days++;
-      // Without a confirmed regular fare the residual pass fare cannot stand for it.
       const months = plan.passMonths?.[id] ?? route.pass?.months;
-      const missingFare =
-        route.pass && !months?.includes(date.slice(0, 7)) && !override && !months?.length;
-      const fare = missingFare ? null : trip.dailyKrw;
+      const fare = fareAt(route, months, date, override === "home" ? undefined : override);
       current.krw = sum([current.krw, fare]);
       current.minutes = sum([current.minutes, trip.dailyMin]);
       summaries.set(key, current);
-      if (!fares.has(id)) fares.set(id, new Set());
-      fares.get(id)!.add(fare);
     }
   }
   const rows = [...summaries.values()];
@@ -132,6 +154,8 @@ export function travel(
     const unitKrw = route.pass.monthlyKrw;
     passes.push({
       item: "pass/" + id,
+      months,
+      frequency: "month",
       count,
       unitKrw,
       krw:
@@ -144,11 +168,16 @@ export function travel(
               : integer(unitKrw * count),
     });
   }
+  const id = legs[0].kind;
+  const route = routes.get(id);
+  const daily =
+    route && (id === "home" || id === "dorm") && legs.every((l) => l.kind === id)
+      ? projectionFare(route, plan.passMonths?.[id] ?? route.pass?.months, calendar)
+      : null;
   return {
     rows,
     passes,
-    fares,
-    amount: sum(rows.map((r) => r.krw)),
+    daily,
     minutes: sum(rows.map((r) => r.minutes)),
   };
 }

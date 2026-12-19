@@ -421,6 +421,7 @@ describe("2027학년도 비교", () => {
     expect(row(input, "home").annualKrw).toBe(2390000);
     input.schedule.weekdays.shift();
     expect(row(input, "home").annualKrw).toBe(1870000);
+    expect(run(input).base.dormGraph).toBeNull();
   });
   it("C34 · 추가 식비 자동 재계산", () => {
     const { input, dorm } = example();

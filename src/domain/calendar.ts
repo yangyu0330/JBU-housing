@@ -52,6 +52,7 @@ export function attendance(schedule: Schedule, rules: Rules) {
     return {
       dates: all.filter((d) => add.has(d) || selected.includes(weekday(d))),
       max: all.length,
+      possibleDates: all,
     };
   });
   const termDays: [number, number] = [byTerm[0].dates.length, byTerm[1].dates.length];

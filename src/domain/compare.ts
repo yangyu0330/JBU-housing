@@ -2,7 +2,8 @@ import { nonnegative, sum } from "./amounts";
 import { type Attendance, attendance, terms } from "./calendar";
 import { sourceIssue } from "./deals";
 import { buildLeaseLedger, entryDue } from "./lease";
-import { dormCharges, extraLine, resolvePlan, scenarios } from "./plans";
+import { costBook, type CostBook } from "./cost-book";
+import { dormCharges, resolvePlan, scenarios } from "./plans";
 import { buildDormGraph, rentCap, winners } from "./ranking";
 import { travel } from "./travel";
 import type {
@@ -11,7 +12,6 @@ import type {
   CostRow,
   Entry,
   Filtered,
-  Line,
   Omission,
   Plan,
   RentalChoice,
@@ -30,9 +30,9 @@ function planLedgers(
   input: ComparisonInput,
   calendar: Attendance,
   rules: Rules,
+  book: CostBook,
 ) {
   const ledgers: Ledgers = {};
-  const charges: Line[] = [];
   const linked = new Set<string>();
   for (const room of rooms) {
     const dates = legs.flatMap((l, i) =>
@@ -43,7 +43,15 @@ function planLedgers(
     const shared = input.common?.filter((b) => b.roomId === room.id) ?? [];
     if (!ledger) {
       if (shared.length) throw new Error("공통 부담과 연결한 계약기간을 확인해 주세요.");
-      charges.push({ item: "leaseUnknown", krw: null });
+      book.split(
+        { item: "leaseUnknown", roomId: room.id },
+        terms
+          .filter((t) => {
+            const leg = legs[t - 1];
+            return leg.kind === "rent" && leg.roomId === room.id;
+          })
+          .map((term) => ({ term, krw: null })),
+      );
       continue;
     }
     for (const bill of shared) {
@@ -60,14 +68,19 @@ function planLedgers(
       if (month.usesStandardRent) ledger.standardRentMonths--;
     }
     const charged = ledger.months.filter((m) => !linked.has(room.id + "/" + m.ym));
-    charges.push(
-      { item: "rent", krw: sum(charged.map((m) => m.rentKrw)) },
-      { item: "bills", krw: sum(charged.map((m) => m.billsKrw)) },
-    );
+    for (const item of ["rent", "bills"] as const) {
+      book.split(
+        { item, roomId: room.id },
+        charged.map((m) => ({
+          term: book.termOf(m.ym),
+          krw: item === "rent" ? m.rentKrw : m.billsKrw,
+        })),
+      );
+    }
     if (room.preWindowKrw !== 0)
-      charges.push({ item: "preWindow", krw: nonnegative(room.preWindowKrw) });
+      book.post({ item: "preWindow", roomId: room.id, krw: nonnegative(room.preWindowKrw) });
   }
-  return { ledgers, charges };
+  return ledgers;
 }
 
 function cost(
@@ -78,31 +91,36 @@ function cost(
   calendar: Attendance,
   rules: Rules,
 ) {
-  const { ledgers, charges } = planLedgers(rooms, legs, input, calendar, rules);
-  const lines: Line[] = [];
+  const book = costBook(rules);
+  const { lines } = book;
   const entries: Entry[] = [];
   const skipped: string[] = [];
-  const optional = (item: string, value?: number | null | "skip") => {
+  const optional = (item: string, value?: number | null | "skip", roomId?: string) => {
     if (value === "skip" || value === undefined) {
       skipped.push(item);
       return 0;
     }
-    lines.push({ item, krw: nonnegative(value) });
+    book.post({ item, krw: nonnegative(value), ...(roomId ? { roomId } : {}) });
     return value;
   };
   const dormTerms = terms.filter((t) => legs[t - 1].kind === "dorm");
   for (const term of dormTerms) {
     const rule = rules.terms[term - 1];
     const { fee, award, due } = dormCharges(input.dorm!.terms[term - 1], rule);
-    lines.push({ item: "dorm/" + term, krw: fee });
-    if (award) lines.push({ item: "award/" + term, krw: -award });
+    book.post({ item: "dorm/" + term, krw: fee }, term);
+    if (award) book.post({ item: "award/" + term, krw: -award }, term);
     entries.push({ placeId: "dorm", start: rule.start, dueKrw: due, depositKrw: 0 });
   }
   const unknown = legs.some((l) => l.kind === "unknown");
-  if (unknown) lines.push({ item: "unknown", krw: null });
-  lines.push(...charges);
+  if (unknown)
+    book.split(
+      { item: "unknown" },
+      terms.filter((t) => legs[t - 1].kind === "unknown").map((term) => ({ term, krw: null })),
+    );
+  const ledgers = planLedgers(rooms, legs, input, calendar, rules, book);
   const trips = travel(input, plan, legs, calendar, rooms, ledgers);
-  lines.push({ item: "travel", krw: trips.amount }, ...trips.passes);
+  book.split({ item: "travel" }, trips.rows);
+  for (const { months, ...line } of trips.passes) book.monthly(line, months);
   if (only(legs, "home")) optional("fixed", input.home?.fixedKrw);
   if (dormTerms.length) optional("dormVisits", input.dorm?.visitsKrw);
   if (rooms.length) {
@@ -114,14 +132,18 @@ function cost(
           room.visitsKrw === undefined && input.rent.visitsKrw !== undefined
             ? null
             : room.visitsKrw;
-        optional("visits", value);
+        optional("visits", value, room.id);
       }
   }
   let currentDeposit = 0;
   for (const room of rooms) {
     const isNew = room.entry === "new";
     const moving = isNew
-      ? optional("moving", room.movingKrw === undefined ? input.rent.movingKrw : room.movingKrw)
+      ? optional(
+          "moving",
+          room.movingKrw === undefined ? input.rent.movingKrw : room.movingKrw,
+          room.id,
+        )
       : 0;
     const start = ledgers[room.id]?.allCharges[0].periods[0].start ?? "";
     const dueKrw = entryDue(room, ledgers[room.id], moving);
@@ -129,29 +151,27 @@ function cost(
     entries.push({ placeId: room.id, start, dueKrw, depositKrw: room.depositKrw });
   }
   const active = (id: string) => trips.rows.filter((r) => r.routeId === id);
-  function addExtras(extras: Plan["extras"], id: string, termCount: number) {
-    const days = active(id).reduce((n, r) => n + r.days, 0);
-    for (const item of extras ?? []) lines.push(extraLine(item, days, termCount));
+  function addExtras(extras: Plan["extras"], id: string, usedTerms: TermNo[]) {
+    const days = terms.map((t) => active(id).find((r) => r.term === t)?.days ?? 0);
+    const roomId = rooms.some((r) => r.id === id) ? id : undefined;
+    for (const item of extras ?? []) book.extra(item, days, usedTerms, roomId);
   }
   const homeTerms = terms.filter(
     (n) => legs[n - 1].kind === "home" || active("home").some((r) => r.term === n),
   );
-  if (homeTerms.length) addExtras(input.home?.extras, "home", homeTerms.length);
-  if (dormTerms.length) addExtras(input.dorm?.extras, "dorm", dormTerms.length);
+  if (homeTerms.length) addExtras(input.home?.extras, "home", homeTerms);
+  if (dormTerms.length) addExtras(input.dorm?.extras, "dorm", dormTerms);
   for (const room of rooms)
     addExtras(
       room.extras,
       room.id,
-      legs.filter((l) => l.kind === "rent" && l.roomId === room.id).length,
+      terms.filter((t) => {
+        const l = legs[t - 1];
+        return l.kind === "rent" && l.roomId === room.id;
+      }),
     );
-  for (const item of plan.extras ?? [])
-    lines.push(
-      extraLine(
-        item,
-        calendar.days,
-        legs.filter((l) => l.kind !== "inactive" && l.kind !== "unknown").length,
-      ),
-    );
+  const usedTerms = terms.filter((t) => !["inactive", "unknown"].includes(legs[t - 1].kind));
+  for (const item of plan.extras ?? []) book.extra(item, calendar.termDays, usedTerms);
   entries.sort((a, b) => a.start.localeCompare(b.start));
   const first = entries.find(
     (e) => e.placeId === "dorm" || rooms.some((r) => r.id === e.placeId && r.entry === "new"),
@@ -162,6 +182,7 @@ function cost(
     terms: legs,
     entries,
     lines,
+    timing: book.timing(),
     skipped,
     routes: trips.rows,
     annualKrw: sum(lines.map((l) => l.krw)),
@@ -175,10 +196,7 @@ function cost(
     ...(plan.extras ?? []),
     ...(only(legs, "home") ? (input.home?.extras ?? []) : (input.dorm?.extras ?? [])),
   ].some((item) => item.frequency === "schoolDay");
-  const routeId = only(legs, "home") ? "home" : "dorm";
-  const fares = trips.fares.get(routeId);
-  const daily = !variable && fares?.size === 1 && trips.fares.size === 1 ? [...fares][0] : null;
-  return { row, ledgers, daily };
+  return { row, ledgers, daily: variable ? null : trips.daily };
 }
 
 function scenario(
@@ -281,7 +299,13 @@ export function compare(input: ComparisonInput, rules: Rules, filtered: Filtered
     )
       throw new Error("공통 부담의 방과 청구월을 확인해 주세요.");
   }
-  const run = (terms: TermNo[]) => scenario(input, rules, filtered, calendar, terms);
+  const sharedKrw = sum((input.common ?? []).map((b) => b.krw));
+  const run = (terms: TermNo[]) => {
+    const result = scenario(input, rules, filtered, calendar, terms);
+    // The cash view includes common obligations even though the rank does not.
+    for (const r of result.rows) sum([r.annualKrw, sharedKrw]);
+    return result;
+  };
   return {
     days,
     termDays,

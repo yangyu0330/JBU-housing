@@ -179,8 +179,13 @@ def publish(root=ROOT, check=False):
     payload = build(root)
     dest = root / "public/data" / f"{SNAPSHOT}.json"
     # One record per line keeps snapshot corrections visible in a diff.
-    content = (json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-               .replace("},{", "},\n{") + "\n").encode()
+    def encode(value):
+        if isinstance(value, list):
+            return "[" + ",\n".join(encode(item) for item in value) + "]"
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+    content = ("{" + ",".join(encode(key) + ":" + encode(value)
+                               for key, value in payload.items()) + "}\n").encode("utf-8")
     if check:
         require(dest.is_file() and dest.read_bytes() == content, "배포 자료와 재생성 결과가 다릅니다")
     else:
