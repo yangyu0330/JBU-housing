@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import {
   BriefcaseBusiness,
   CalendarDays,
@@ -30,23 +30,14 @@ function Tool({
   note: string;
   open: () => void;
 }) {
-  const description = useId();
-  const heading = useId();
   return (
-    <button
-      className="plan-tool"
-      type="button"
-      aria-labelledby={heading}
-      aria-describedby={description}
-      aria-haspopup="dialog"
-      onClick={open}
-    >
+    <button className="plan-tool" type="button" aria-haspopup="dialog" onClick={open}>
       <i>
         <Icon aria-hidden="true" />
       </i>
       <span>
-        <strong id={heading}>{title}</strong>
-        <small id={description}>{note}</small>
+        <strong>{title}</strong>
+        <small>{note}</small>
       </span>
       <ChevronRight aria-hidden="true" />
     </button>

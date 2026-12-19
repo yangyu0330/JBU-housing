@@ -13,6 +13,7 @@ import {
   select,
   start,
   test,
+  toolName,
 } from "./helpers";
 
 test("H01 결과에서 공동 계약을 복사하고 원래 계획과 비교", async ({ page }) => {
@@ -54,16 +55,9 @@ for (const width of [320, 360, 768, 1280]) {
         expect(audit.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
       }
     };
-    for (const label of [
-      "아르바이트 계산",
-      "4년 누적 비용",
-      "공공임대 공고",
-      "계약 시기 분석",
-      "이 방에 설정",
-    ]) {
+    for (const label of [...Object.values(toolName), "이 방에 설정"]) {
       const trigger = button(page, label);
-      if (label === "계약 시기 분석")
-        await expect(trigger).toHaveAccessibleDescription("5년 월세지수와 내 조건");
+      await expect(trigger).toHaveAccessibleName((await trigger.innerText()).replace(/\s+/g, " "));
       await trigger.focus();
       await page.keyboard.press("Enter");
       await expect(d).toBeVisible();
@@ -73,8 +67,8 @@ for (const width of [320, 360, 768, 1280]) {
         await d.getByText("보증금 대출이자 반영하기").click();
         await d.getByText("보증금 적용 월 직접 선택").click();
       }
-      if (label === "아르바이트 계산") await click(d, "시급·시간 예시");
-      if (label === "4년 누적 비용") {
+      if (label === toolName.work) await click(d, "시급·시간 예시");
+      if (label === toolName.years) {
         await fold(d, "비용 내역과 조정");
         await select(d, "A안 2028학년도 변동", "add");
         await fill(d, "A안 2028학년도 조정 금액", "300000");

@@ -12,6 +12,7 @@ import {
   select,
   start,
   test,
+  toolName,
 } from "./helpers";
 
 test("H01·H02 공동 자취의 내 몫, 대출 한도, 입주 잔액과 원래 거래 유지", async ({ page }) => {
@@ -73,7 +74,7 @@ test("H03 아르바이트 계산은 현금 순위를 바꾸지 않고 초기화�
   const r = plan(page, front);
   await fold(r, "학교 앞");
   await fill(r, "학교 앞 왕복 시간", "20");
-  await click(page, "아르바이트 계산");
+  await click(page, toolName.work);
   const d = dialog(page);
   await select(d, "기준 계획", "home");
   await select(d, "바꿀 계획", front);
@@ -97,13 +98,13 @@ test("H03 아르바이트 계산은 현금 순위를 바꾸지 않고 초기화�
   await expect(r.locator("summary").first()).toContainText("678만 원");
   await click(page, "상세 수정");
   await click(page, "수정 취소");
-  await click(page, "아르바이트 계산");
+  await click(page, toolName.work);
   await expect(field(d, "주당 가능한 근무 시간")).toHaveValue("12.5");
   await click(d, "닫기");
   await click(page, "처음부터");
   await click(page, "지우기");
   await click(page, "주 4일 학생 예시 보기");
-  await click(page, "아르바이트 계산");
+  await click(page, toolName.work);
   await expect(field(d, "실수령 시급")).toHaveValue("");
 });
 test("H04 두 안의 4년 누적, 조정액, 24개월 계약을 남기고 통학으로 변경", async ({ page }) => {
@@ -114,7 +115,7 @@ test("H04 두 안의 4년 누적, 조정액, 24개월 계약을 남기고 통학
   const d = dialog(page);
   await click(d, "24개월");
   await click(d, "변경 적용");
-  await click(page, "4년 누적 비용");
+  await click(page, toolName.years);
   await expect(d).toContainText("A안 9,856,000원");
   await click(d, "B안 편집");
   await select(d, "B안 4년 일괄 선택", front);
@@ -134,7 +135,7 @@ test("H04 두 안의 4년 누적, 조정액, 24개월 계약을 남기고 통학
   await expect(d.getByText(/잘못 입력한 조정액/)).toBeHidden();
   await checkWidth(page);
   await click(d, "닫기");
-  await click(page, "4년 누적 비용");
+  await click(page, toolName.years);
   await click(d, "B안 편집");
   await expect(field(d, "B안 2028학년도")).toHaveValue("home");
   await select(d, "B안 2028학년도", front);
@@ -166,24 +167,24 @@ test("H01~H04 직접 입력한 통학과 공동 자취를 비교하고 방을 �
   const shared = page.locator("[data-plan]").filter({ hasText: "공동 주택" });
   await expect(shared.locator(".total")).toHaveText("272.4만 원");
   await expect(shared.locator("summary").first()).toContainText("62.5만 원");
-  await click(page, "아르바이트 계산");
+  await click(page, toolName.work);
   await expect(d).toContainText("260,000원 추가 지출");
   await expect(field(d, "실수령 시급")).toHaveValue("");
   await click(d, "닫기");
-  await click(page, "4년 누적 비용");
+  await click(page, toolName.years);
   await expect(d).toContainText("B안 10,896,000원");
   await click(d, "닫기");
   await fold(shared, "공동 주택");
   await click(shared, "삭제");
   await click(d, "삭제");
   await expect(shared).toHaveCount(0);
-  await click(page, "4년 누적 비용");
+  await click(page, toolName.years);
   await expect(d).toContainText("미정인 연도 확인 필요");
   await click(d, "B안 편집");
   await expect(d).toContainText("제외된 계획이에요");
   await select(d, "B안 4년 일괄 선택", "home");
   await expect(d).toContainText("두 안의 지출이 같아요");
   await click(d, "닫기");
-  await click(page, "아르바이트 계산");
+  await click(page, toolName.work);
   await expect(d).toContainText("비교할 수 있는 두 계획을 선택해 주세요.");
 });

@@ -16,6 +16,12 @@ export { expect };
 type Root = Page | Locator;
 export const button = (root: Root, name: string) => root.getByRole("button", { name, exact: true });
 export const click = (root: Root, name: string) => button(root, name).click();
+export const toolName = {
+  work: "아르바이트 계산 추가 지출에 필요한 시간",
+  years: "4년 누적 비용 학년별로 살 곳 바꾸기",
+  public: "공공임대 공고 고양·양주 LH 임대조건",
+  timing: "계약 시기 분석 5년 월세지수와 내 조건",
+};
 export const field = (root: Root, label: string) => root.getByLabel(label, { exact: true });
 export const fill = (root: Root, label: string, value: string) => field(root, label).fill(value);
 export const select = (root: Root, label: string, value: string) =>

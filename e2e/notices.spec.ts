@@ -9,12 +9,13 @@ import {
   select,
   start,
   test,
+  toolName,
 } from "./helpers";
 test("H05 공고의 대학생 금액만 불러오고 직접 수정해도 근거와 실거래 표본을 유지", async ({
   page,
 }) => {
   await start(page);
-  await click(page, "공공임대 공고");
+  await click(page, toolName.public);
   const d = dialog(page);
   await expect(d).toContainText("수록한 공고 3건");
   await click(d, "고양시");

@@ -1,8 +1,8 @@
-import { checkWidth, click, dialog, expect, field, select, start, test } from "./helpers";
+import { checkWidth, click, dialog, expect, field, select, start, test, toolName } from "./helpers";
 
 test("H06 월세지수와 실거래 체결일·입주월, 연말 경계, 표본 없음", async ({ page }) => {
   await start(page);
-  await click(page, "계약 시기 분석");
+  await click(page, toolName.timing);
   const d = dialog(page);
   await expect(d).toContainText("변동률 중앙값 +0.09%");
   await expect(d).toContainText("상승 4회 · 하락 1회");
@@ -37,7 +37,7 @@ test("H06 월세지수와 실거래 체결일·입주월, 연말 경계, 표본 
 test("H06 실거래 로딩 실패여도 지수와 원문 유지", async ({ page }) => {
   await page.route("**/data/rent-*.json", (route) => route.abort());
   await start(page, true, false);
-  await click(page, "계약 시기 분석");
+  await click(page, toolName.timing);
   const d = dialog(page);
   await expect(d).toContainText("지역 지수만");
   await expect(d).toContainText("변동률 중앙값 +0.09%");
