@@ -92,7 +92,7 @@ export function WorkPanel({
     }
   }
   return (
-    <div className="stack">
+    <div className="stack plan-inputs">
       <p>더 드는 주거비를 마련하려면 얼마나 일해야 할까요?</p>
       <div className="fields">
         <Select
@@ -108,6 +108,9 @@ export function WorkPanel({
           onValue={(to) => patch({ to, from: to === work.from ? work.to : work.from })}
         />
       </div>
+      <p className="warn plan-edit-warning" role="status">
+        수정 중 · 잘못 입력한 항목은 마지막으로 확인한 값으로 계산해요.
+      </p>
       <div className="stack" aria-live="polite">
         {summary()}
       </div>

@@ -14,6 +14,17 @@ test("H06 월세지수와 실거래 체결일·입주월, 연말 경계, 표본 
   await expect(d).toContainText("선택 표본 19건");
   await expect(d).toContainText("2월 · 10건");
   await expect(d).toContainText("3월 · 3건");
+  await page.setViewportSize({ width: 320, height: 840 });
+  await select(d, "시작 월", "6");
+  await select(d, "비교 월", "8");
+  await expect(d).toContainText("-0.0043%");
+  await checkWidth(page);
+  await select(d, "시작 월", "3");
+  await select(d, "비교 월", "11");
+  await expect(d).toContainText("+0.0045%");
+  await checkWidth(page);
+  await select(d, "시작 월", "2");
+  await select(d, "비교 월", "3");
   await select(d, "지수 지역", "41630");
   await expect(d).toContainText("선택 표본 2건");
   await expect(d).toContainText("가격 자료 없음");

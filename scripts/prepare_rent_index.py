@@ -91,6 +91,8 @@ def extract(rows):
 
 
 def validate(data):
+    if data.get("source") != SOURCE or not re.fullmatch(r"[0-9a-f]{64}", data.get("sha256") or ""):
+        raise ValueError("시계열 출처와 원본 파일의 SHA-256을 확인하세요.")
     if (data["from"], data["to"], data["base"], data["regions"]) != (FIRST, LAST, BASE, REGIONS):
         raise ValueError("지수 기준이나 지역 불일치")
     if data["areas"] != areas() or set(data["values"]) != set(REGIONS):

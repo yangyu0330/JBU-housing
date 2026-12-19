@@ -93,6 +93,7 @@
 }
 .index-series strong {
   text-align: right;
+  white-space: nowrap;
 }
 .index-series i {
   display: block;
@@ -129,7 +130,7 @@
   .index-series > div {
     font-size: 13px;
     gap: 7px;
-    grid-template-columns: auto minmax(24px, 1fr) 58px;
+    grid-template-columns: auto minmax(24px, 1fr) 68px;
   }
   .timing-months .inset {
     font-size: 14px;
@@ -191,6 +192,12 @@
   margin-left: auto;
   color: var(--muted);
   width: 16px;
+}
+.plan-edit-warning {
+  display: none;
+}
+.plan-inputs:has(input[aria-invalid="true"]) > .plan-edit-warning {
+  display: block;
 }
 .plan-highlight {
   background: var(--mint);

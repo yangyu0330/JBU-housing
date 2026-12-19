@@ -12,8 +12,8 @@ const regions = Object.entries(index.regions) as [Region, string][];
 const map: Record<string, string> = index.areas;
 const months = Array.from({ length: 12 }, (_, i) => [String(i + 1), i + 1 + "월"] as const);
 function rate(v: number) {
-  if (Math.abs(v) > 0 && Math.abs(v) < 0.005) return v > 0 ? "+0.01% 미만" : "−0.01% 미만";
-  return (v > 0 ? "+" : "") + v.toFixed(2) + "%";
+  const decimals = v !== 0 && Math.abs(v) < 0.005 ? 4 : 2;
+  return (v > 0 ? "+" : "") + v.toFixed(decimals) + "%";
 }
 export function TimingPanel({ filtered, areas }: { filtered: Filtered | null; areas: Area[] }) {
   const [district, setDistrict] = useState<Region>("41281");

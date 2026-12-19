@@ -46,9 +46,12 @@ export function YearsPanel(props: Props) {
     setTrack(next);
   }
   return (
-    <div className="stack">
+    <div className="stack plan-inputs">
       <p>
         학년별로 살 곳을 바꿔 두 가지 계획을 비교해 보세요. 첫해에는 지금의 연간 비교비용을 써요.
+      </p>
+      <p className="warn plan-edit-warning" role="status">
+        수정 중 · 잘못 입력한 조정액은 마지막으로 확인한 값으로 계산해요.
       </p>
       {summary.error && (
         <p role="alert" className="error">

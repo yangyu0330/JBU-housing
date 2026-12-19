@@ -17,6 +17,11 @@ class RentIndexTest(unittest.TestCase):
         self.assertAlmostEqual(self.data["values"]["41285"][-1], 102.56338549147348)
         self.assertAlmostEqual(self.data["values"]["41630"][-1], 102.42299775437024)
 
+    def test_source_and_workbook_digest_required(self):
+        for key, value in (("source", "다른 통계표"), ("sha256", ""), ("sha256", "z" * 64)):
+            with self.assertRaisesRegex(ValueError, "시계열 출처"):
+                prep.validate({**self.data, key: value})
+
     def test_reject_missing_or_zero(self):
         series = self.data["values"]["41281"]
         for v in (0, float("nan"), -1):
