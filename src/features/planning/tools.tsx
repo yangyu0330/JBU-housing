@@ -31,19 +31,25 @@ function Tool({
   open: () => void;
 }) {
   const description = useId();
+  const heading = useId();
   return (
-    <div className="plan-tool">
+    <button
+      className="plan-tool"
+      type="button"
+      aria-labelledby={heading}
+      aria-describedby={description}
+      aria-haspopup="dialog"
+      onClick={open}
+    >
       <i>
         <Icon aria-hidden="true" />
       </i>
       <span>
-        <button type="button" aria-describedby={description} aria-haspopup="dialog" onClick={open}>
-          <strong>{title}</strong>
-        </button>
+        <strong id={heading}>{title}</strong>
         <small id={description}>{note}</small>
       </span>
       <ChevronRight aria-hidden="true" />
-    </div>
+    </button>
   );
 }
 type Props = {

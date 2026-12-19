@@ -117,13 +117,20 @@
   font-weight: 620;
 }
 .weekday-picks {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  container-type: inline-size;
   gap: 5px;
 }
 .weekday-picks .btn {
+  flex: 1 0 44px;
   padding: 0;
-  min-height: 40px;
+  min-height: 44px;
+}
+@container (width < 338px) {
+  .weekday-picks .btn {
+    flex-basis: max(44px, 22%);
+  }
 }
 .service-list {
   display: grid;
@@ -216,16 +223,10 @@
     padding-left: 9px;
     font-size: 16px;
   }
-  .planner .weekday-picks {
-    gap: 3px;
-  }
 }
 @media (max-width: 359px) {
   .planner .fields {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .planner .weekday-picks {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -284,9 +285,6 @@
   text-align: right;
 }
 @media (max-width: 420px) {
-  .route-filter .weekday-picks {
-    gap: 3px;
-  }
   .route-analysis > .fold > summary {
     flex-wrap: wrap;
   }
@@ -295,9 +293,5 @@
   }
   .route-analysis summary span:first-child {
     flex: 1;
-  }
-  .route-analysis .btn,
-  .route-filter .btn {
-    min-height: 42px;
   }
 }

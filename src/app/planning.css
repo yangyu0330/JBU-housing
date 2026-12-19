@@ -21,7 +21,6 @@
   font-weight: 500;
 }
 .plan-tool {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -31,22 +30,9 @@
   padding: 14px;
 }
 .plan-tool:hover,
-.plan-tool:focus-within {
+.plan-tool:focus-visible {
   border-color: var(--teal);
   background: #f9fdfc;
-}
-.plan-tool button::after {
-  position: absolute;
-  inset: 0;
-  border-radius: 14px;
-  content: "";
-}
-.plan-tool button:focus-visible::after {
-  outline: 3px solid var(--teal);
-  outline-offset: 2px;
-}
-.plan-tool button:focus-visible {
-  outline: none;
 }
 .plan-tool i {
   display: grid;

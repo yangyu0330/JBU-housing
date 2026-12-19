@@ -175,13 +175,30 @@ for (const width of [320, 360, 768, 1280]) {
     await checkWidth(page);
     await click(d, "예시 불러오기");
     await fold(d, "요일별 수업 시각 변경");
-    await click(d, "수요일 시각 예외");
+    const wednesday = button(d, "수요일 시각 예외");
+    await wednesday.press("Space");
+    await expect(wednesday).toHaveAttribute("aria-pressed", "true");
+    const checkTargets = async () => {
+      const sizes = await page
+        .locator(".weekday-picks .btn:visible, .week .btn:visible, .plan-tool:visible")
+        .evaluateAll((xs) =>
+          xs
+            .filter(
+              (x) => x.getBoundingClientRect().width < 44 || x.getBoundingClientRect().height < 44,
+            )
+            .map((x) => x.getAttribute("aria-label") ?? x.textContent),
+        );
+      expect(sizes).toEqual([]);
+    };
+    await checkTargets();
     await fold(d, "2026년 2학기 운행표");
     await checkWidth(page);
     await click(d, "미리보기");
     await expect(field(d, "등교일 미리보기")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
+    await fold(page, "편도시간·셔틀로 후보 찾기");
+    await checkTargets();
     await checkWidth(page);
   });
 }
