@@ -24,6 +24,7 @@ export function TripFields({
   required = false,
   walk = true,
   when,
+  overrides,
 }: {
   trip: Trip;
   label: string;
@@ -31,6 +32,7 @@ export function TripFields({
   required?: boolean;
   walk?: boolean;
   when?: RouteOverride["when"];
+  overrides?: RouteOverride[];
 }) {
   return (
     <div className="substack">
@@ -66,7 +68,14 @@ export function TripFields({
       )}
       <RouteButton
         targets={[
-          { id: label, label, route: trip, when, apply: (journey) => update({ ...trip, journey }) },
+          {
+            id: label,
+            label,
+            route: trip,
+            when,
+            overrides,
+            apply: (journey) => update({ ...trip, journey }),
+          },
         ]}
       />
     </div>
@@ -90,6 +99,7 @@ const initialWhen = (mode: Priority): RouteOverride["when"] =>
         : { ym: yearMonths[0] };
 function OverrideEditor({
   item,
+  overrides,
   index,
   update,
   remove,
@@ -97,6 +107,7 @@ function OverrideEditor({
   duplicate,
 }: {
   item: RouteOverride;
+  overrides: RouteOverride[];
   index: number;
   update: (v: RouteOverride) => void;
   remove: () => void;
@@ -194,6 +205,7 @@ function OverrideEditor({
         <TripFields
           trip={use}
           when={when}
+          overrides={overrides}
           label="예외"
           update={(use) => update({ ...item, use })}
         />
@@ -309,6 +321,7 @@ export function RouteFields({
           <OverrideEditor
             key={i}
             item={item}
+            overrides={overrides}
             index={i}
             isHome={isHome}
             duplicate={keys.indexOf(keys[i]) !== i}

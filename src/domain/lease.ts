@@ -5,6 +5,8 @@ import type { Charge, LeaseLedger, LeaseSpan, MonthBill, MonthEdit, RentalChoice
 
 type Period = LeaseSpan & { full: boolean };
 export const chargeKeys = ["rent", "bills"] as const;
+export const coversDate = (room: RentalChoice, date: string) =>
+  room.spans.some((span) => span.start <= date && date <= span.end);
 
 export function chargePeriods(spans: LeaseSpan[]) {
   const groups = new Map<string, Period[]>();
@@ -139,7 +141,7 @@ export function buildLeaseLedger(
     standardRentKrw: myPart(room.rentKrw, room.sharing, "rent"),
     remainingRentKrw: sum(future.map((m) => m.rentKrw)),
     remainingBillsKrw: sum(future.map((m) => m.billsKrw)),
-    uncoveredDates: schoolDates.filter((d) => !room.spans.some((s) => s.start <= d && d <= s.end)),
+    uncoveredDates: schoolDates.filter((d) => !coversDate(room, d)),
   };
 }
 

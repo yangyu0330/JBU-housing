@@ -95,6 +95,8 @@ export type Plan = {
   id: string;
   terms: [Leg, Leg];
   passMonths?: Record<string, string[]>;
+  // Additional confirmations only for pending dorm terms this plan actually uses.
+  selectedPassMonths?: Record<string, Record<string, string[]>>;
   extras?: Extra[];
 };
 type TransactionSource =
@@ -263,6 +265,8 @@ export type RouteSummary = {
   term: TermNo;
   routeId: string;
   days: number;
+  defaultDates: string[];
+  passMonths?: string[] | null;
   krw: number | null;
   minutes: number | null;
 };

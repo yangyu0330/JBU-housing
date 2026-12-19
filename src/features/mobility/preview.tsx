@@ -5,6 +5,7 @@ import { rules } from "@/config";
 import { attendance, terms, weekday, weekdays } from "@/domain/calendar";
 import { type Journey, journeyDay, type LegResult } from "@/domain/journey";
 import { type Direction, directions } from "@/domain/shuttle";
+import { matchingOverride } from "@/domain/travel";
 import { dateLabel, dayLabels, duration, won } from "@/lib/format";
 import { clockTime } from "./class-times";
 import { ApplicableDates, ScheduleContext, type Target } from "./route-button";
@@ -60,7 +61,7 @@ function DirectionSummary({ direction, leg }: { direction: Direction; leg: LegRe
     </div>
   );
 }
-export function usePreviewDates({ when }: Target) {
+export function usePreviewDates({ when, route, dates: scoped, overrides }: Target) {
   const schedule = useContext(ScheduleContext);
   const applicable = useContext(ApplicableDates);
   return useMemo(() => {
@@ -77,19 +78,12 @@ export function usePreviewDates({ when }: Target) {
     const dates = terms.flatMap((term) =>
       (example ? calendar.byTerm[term - 1].possibleDates : calendar.byTerm[term - 1].dates)
         .filter((d) => !applicable || applicable.includes(d))
-        .filter(
-          (d) =>
-            !when ||
-            ("date" in when
-              ? when.date === d
-              : "ym" in when
-                ? d.startsWith(when.ym)
-                : when.term === term && (!when.weekday || weekday(d) === when.weekday)),
-        )
+        .filter((d) => !scoped || scoped.includes(d))
+        .filter((d) => matchingOverride(overrides ?? route.overrides, d, term)?.when === when)
         .map((date) => ({ date, term })),
     );
     return { dates, example };
-  }, [when, schedule, applicable]);
+  }, [when, schedule, applicable, scoped, overrides, route.overrides]);
 }
 export function Preview({
   journey,
@@ -107,7 +101,7 @@ export function Preview({
   if (!active)
     return <aside className="journey-preview">이 경로에 해당하는 등교일이 없어요.</aside>;
   const { date, term } = active;
-  const pass = !!route.pass?.months.includes(date.slice(0, 7));
+  const pass = !!(target.passMonths ?? route.pass?.months)?.includes(date.slice(0, 7));
   let result;
   try {
     result = journeyDay(journey, date, term, rules.shuttles, pass);
@@ -130,7 +124,14 @@ export function Preview({
         onValue={setSelected}
       />
       {route.pass && (
-        <small>{pass ? "정기권 추가 운임 기준" : "일반 운임 기준"} · 월 단가 별도</small>
+        <>
+          {target.passMonths === null && (
+            <small>
+              계획마다 이용 월이 다르거나 미정이에요. 여기서는 경로 편집 때 선택한 월을 가정해요.
+            </small>
+          )}
+          <small>{pass ? "정기권 추가 운임 기준" : "일반 운임 기준"} · 월 단가 별도</small>
+        </>
       )}
       <div className="substack" aria-live="polite" aria-atomic="true">
         {directions.map((direction) => (

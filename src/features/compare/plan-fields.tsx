@@ -3,7 +3,7 @@ import { CheckField, Fold, Remove, Select, MonthButtons } from "@/components/ui/
 import { Button } from "@/components/ui/button";
 import { terms, attendance } from "@/domain/calendar";
 import { rules } from "@/config";
-import type { Area, ComparisonInput, Leg, Plan, Stay, RouteInput } from "@/domain/types";
+import type { Area, ComparisonInput, Leg, Plan, Stay } from "@/domain/types";
 import {
   type Snapshot,
   type Change,
@@ -14,6 +14,8 @@ import {
   yearMonths,
 } from "./model";
 import { Extras } from "./cost-fields";
+import { passReviews, setPassMonths } from "./pass-review";
+import { month } from "@/lib/format";
 
 type LegValue = "home" | "dorm" | "unknown" | "inactive" | string;
 export function LegSelect({
@@ -182,65 +184,47 @@ export function PassConfirmations({
   areas: Area[];
 }) {
   const input = selectedInput(w);
-  const routes: [string, string, RouteInput | undefined][] = [["home", "본가", input.home]];
-  for (const room of input.rent.choices) {
-    routes.push([room.id, roomLabel(room, areas), room]);
-    if (room.gapTrip !== "home")
-      routes.push(["gap/" + room.id, roomLabel(room, areas) + " 계약 밖", room.gapTrip]);
-  }
   const controls = input.plans.flatMap((p, i) =>
-    routes.flatMap(([id, label, route]) => {
-      if (!route?.pass) return [];
-      const simple = p.terms.every((l) =>
-        id === "home" ? l.kind === "home" : l.kind === "rent" && l.roomId === id,
-      );
-      const uses = p.terms.some((l) => {
-        const leg = l.kind === "dorm" ? l.fallback : l;
-        if (id === "home") {
-          if (leg?.kind === "home") return true;
-          if (l.kind === "dorm" && input.dorm?.overrides?.some((o) => o.use === "home"))
-            return true;
-          if (leg?.kind !== "rent") return false;
-          const r = input.rent.choices.find((r) => r.id === leg.roomId);
-          return (
-            r?.gapTrip === "home" ||
-            r?.overrides?.some((o) => o.use === "home") ||
-            r?.gapTrip?.overrides?.some((o) => o.use === "home")
-          );
-        }
-        return leg?.kind === "rent" && (leg.roomId === id || "gap/" + leg.roomId === id);
-      });
-      if (
-        !uses ||
-        (simple &&
-          !route.overrides?.some((o) => o.use === "home") &&
-          !input.rent.choices.find((r) => r.id === id)?.gapTrip)
-      )
-        return [];
-      const actual = p.passMonths?.[id];
-      function set(value: string[] | undefined) {
+    passReviews(input, p).map(({ key, id, actual, suggested, activeMonths, pending }) => {
+      const gap = id.startsWith("gap/");
+      const room = input.rent.choices.find((r) => r.id === (gap ? id.slice(4) : id));
+      const label = id === "home" ? "본가" : roomLabel(room, areas) + (gap ? " 계약 밖" : "");
+      const scenario = !pending
+        ? ""
+        : key
+          ? key.split("-").join("·") + "학기 선발 시 · "
+          : "미선발 시 · ";
+      const name = "계획 " + (i + 1) + " · " + scenario + label;
+      function set(value?: string[]) {
         change((d) => {
           const plan = d.input.plans.find((x) => x.id === p.id)!;
-          plan.passMonths ??= {};
-          if (value) plan.passMonths[id] = value;
-          else delete plan.passMonths[id];
+          setPassMonths(plan, key, id, value);
         });
       }
-      return [
-        <div className="inset substack" key={p.id + id}>
+      return (
+        <div className="inset substack" key={p.id + "/" + key + "/" + id}>
           <CheckField
             checked={actual !== undefined}
-            onCheck={(checked) => set(checked ? [...route.pass!.months] : undefined)}
+            onCheck={(checked) => set(checked ? suggested : undefined)}
           >
-            계획 {i + 1} · {label} 정기권 적용 월 확인
+            {name} 정기권 적용 월 확인
           </CheckField>
+          <small>기본 경로로 등교하는 달 · {activeMonths.map(month).join(", ") || "없음"}</small>
           {actual !== undefined ? (
-            <MonthButtons months={actual} options={yearMonths} onChange={set} />
+            <>
+              <MonthButtons
+                label={name + " 정기권 이용 월"}
+                months={actual}
+                options={yearMonths}
+                onChange={set}
+              />
+              {!actual.length && <small>정기권 없이 일반 운임을 적용해요.</small>}
+            </>
           ) : (
             <small>일부 기간만 이용하면 적용할 월을 확인해야 해요.</small>
           )}
-        </div>,
-      ];
+        </div>
+      );
     }),
   );
   return controls.length ? <div className="stack">{controls}</div> : null;

@@ -14,7 +14,7 @@ import type {
 import { dateLabel, duration, month, shortWon, won } from "@/lib/format";
 import { type Change, legLabel, quoteNote, roomLabel } from "./model";
 import { lineLabel } from "./results-format";
-import { RouteButton } from "@/features/mobility/route-button";
+import { RouteButton, routeScope } from "@/features/mobility/route-button";
 import { FundingSummary } from "@/features/planning/funding-fields";
 import { NoticeSource } from "@/features/planning/notices";
 import { myPart } from "@/domain/funding";
@@ -165,6 +165,7 @@ export function RowDetails({
                 label: "본가",
                 id: "home",
                 route: input.home,
+                ...routeScope([row], "home"),
                 apply: (journey) =>
                   change((w) => {
                     w.input.home!.journey = journey;
@@ -277,6 +278,7 @@ export function RowDetails({
                   label: name,
                   id: room.id,
                   route: room,
+                  ...routeScope([row], room.id),
                   apply: (journey) =>
                     change((w) => {
                       w.input.rent.choices.find((r) => r.id === room.id)!.journey = journey;

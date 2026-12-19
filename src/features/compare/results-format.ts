@@ -32,6 +32,8 @@ export function lineLabel(item: string) {
   return lineNames[key] ?? item;
 }
 export function missing(lines: Line[]) {
+  if (lines.some((l) => l.item.startsWith("pass/") && l.krw === null && l.count === undefined))
+    return "정기권 확인";
   const issue = lines.find((l) => l.krw === null)?.item;
   if (issue === "travel") return "왕복비 입력";
   if (issue === "visits" || issue === "dormVisits") return "귀가비 미정";

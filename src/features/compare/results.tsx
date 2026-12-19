@@ -28,7 +28,7 @@ import { type RoomActions, RowDetails } from "./row-details";
 import { lineLabel, missing, omittedText, summary } from "./results-format";
 import { Shuttle } from "./campus";
 import { Analysis, type Preferences } from "@/features/mobility/analysis";
-import { RouteButton, type Target } from "@/features/mobility/route-button";
+import { RouteButton, routeScope, type Target } from "@/features/mobility/route-button";
 import { PlanningTools } from "@/features/planning/tools";
 import type { Planning } from "@/features/planning/state";
 
@@ -61,12 +61,13 @@ const statusChoices = [
 ] as const;
 function QuickConditions({
   input,
+  rows,
   areas,
   change,
   edit,
   explore,
   add,
-}: Pick<Props, "input" | "areas" | "change" | "edit" | "explore" | "add">) {
+}: Pick<Props, "input" | "areas" | "change" | "edit" | "explore" | "add"> & { rows: CostRow[] }) {
   const involved = terms.filter((t) => input.plans.some((p) => p.terms[t - 1].kind === "dorm"));
   const dorm = input.dorm;
   const targets: Target[] = [];
@@ -80,6 +81,7 @@ function QuickConditions({
       id: "home",
       label: "본가 통학",
       route: input.home,
+      ...routeScope(rows, "home"),
       apply: (journey) =>
         change((w) => {
           w.input.home!.journey = journey;
@@ -92,6 +94,7 @@ function QuickConditions({
       id: room.id,
       label: roomLabel(room, areas) + " · " + shortWon(room.rentKrw),
       route: room,
+      ...routeScope(rows, room.id),
       apply: (journey) =>
         change((w) => {
           w.input.rent.choices.find((r) => r.id === room.id)!.journey = journey;
@@ -318,7 +321,7 @@ export function Results({
         </section>
       )}
       <div className="result-layout">
-        <QuickConditions input={input} areas={areas} {...actions} />
+        <QuickConditions input={input} rows={rows} areas={areas} {...actions} />
         <div className="stack result-main">
           <section className="card cost-table">
             <div className="table-heading">

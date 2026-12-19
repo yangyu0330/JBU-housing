@@ -110,6 +110,36 @@ test("C35 · 혼합 거주에서 정기권의 월과 일반 운임을 확인", a
   await expect(page.locator(".total")).toHaveText("134만 원");
 });
 
+test("U21·C35 · 수경재 선발 조합에 따라 정기권을 해당 학기에만 반영", async ({ page }) => {
+  await personal(page, "수경재");
+  await click(page, "다음");
+  for (const t of [1, 2]) {
+    await select(page, t + "학기 미선발 시 대안", "home");
+    await click(page, t + "학기 장학금 수령");
+  }
+  await page.getByText("정기권을 써요", { exact: true }).click();
+  await fill(page, "본가 왕복비", "0");
+  await fill(page, "정기권 월 단가", "60000");
+  for (const ym of [3, 4, 5, 6, 9, 10, 11, 12]) await click(page, ym + "월");
+  await fill(page, "정기권 없는 달의 일반 왕복비", "22000");
+  const first = page.getByRole("checkbox", { name: /1학기 선발 시 · 본가 정기권/ });
+  const second = page.getByRole("checkbox", { name: /2학기 선발 시 · 본가 정기권/ });
+  await first.check();
+  await expect(second).not.toBeChecked();
+  const months = page.getByRole("group", { name: /1학기 선발 시 · 본가 정기권 이용 월/ });
+  await expect(button(months, "3월")).toHaveAttribute("aria-pressed", "false");
+  await expect(button(months, "9월")).toHaveAttribute("aria-pressed", "true");
+  await click(page, "비교 결과 보기");
+  const choices = page.locator(".scenario-list button");
+  await expect(choices).toHaveCount(4);
+  await choices.nth(1).click();
+  await expect(plan(page, "dorm").locator(".total")).toHaveText("138.4만 원");
+  await choices.nth(2).click();
+  await expect(plan(page, "dorm").locator(".total")).toHaveText("정기권 확인");
+  await choices.nth(3).click();
+  await expect(plan(page, "dorm").locator(".total")).toHaveText("220만 원");
+});
+
 test("예시를 나갔다가 수경재만 선택하면 본가 요금을 묻지 않음", async ({ page }) => {
   await personal(page, "수경재");
   await click(page, "다음");

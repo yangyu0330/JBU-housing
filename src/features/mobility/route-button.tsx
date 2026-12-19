@@ -5,7 +5,7 @@ import { Route } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import type { Journey } from "@/domain/journey";
-import type { RouteInput, RouteOverride, Schedule } from "@/domain/types";
+import type { CostRow, RouteInput, RouteOverride, Schedule } from "@/domain/types";
 
 export const ApplicableDates = createContext<readonly string[] | undefined>(undefined);
 export const ScheduleContext = createContext<Schedule | undefined>(undefined);
@@ -14,8 +14,18 @@ export type Target = {
   label: string;
   route: RouteInput;
   when?: RouteOverride["when"];
+  overrides?: RouteOverride[];
+  dates?: string[];
+  passMonths?: string[] | null;
   apply: (value?: Journey) => void;
 };
+export function routeScope(rows: CostRow[], id: string) {
+  const routes = rows.flatMap((r) => r.routes.filter((s) => s.routeId === id));
+  const dates = routes.flatMap((s) => s.defaultDates);
+  const months = routes.map((r) => r.passMonths);
+  const same = months.every((m) => JSON.stringify(m) === JSON.stringify(months[0]));
+  return { dates, passMonths: same ? months[0] : null };
+}
 const loadPlanner = () => import("./planner");
 const Planner = dynamic(loadPlanner, {
   loading: () => <small role="status">경로 편집창을 여는 중…</small>,

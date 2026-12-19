@@ -26,6 +26,14 @@ export function resolvePlan(
   return [leg(plan.terms[0], 1), leg(plan.terms[1], 2)];
 }
 
+export function selectionKey(plan: Plan, selected: TermNo[]) {
+  return selected.filter((term) => plan.terms[term - 1].kind === "dorm").join("-");
+}
+
+export function confirmedMonths(plan: Plan, key: string) {
+  return key ? plan.selectedPassMonths?.[key] : plan.passMonths;
+}
+
 export function extraLine(item: Extra, days: number, termCount: number): Line {
   const count =
     item.frequency === "manual"

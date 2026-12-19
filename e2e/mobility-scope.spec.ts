@@ -45,6 +45,11 @@ test("P1 · 정기권 이용 월의 추가 운임보다 특정일 경로가 우�
   // 94 × 3,000 + 17 × 100 + 300 + 60,000
   await expect(plan(page, "home").locator(".total")).toHaveText("34.4만 원");
   await expect(plan(page, "home").locator(".time")).toContainText("93시간 30분");
+  await click(page, "경로·셔틀 비교");
+  const options = field(d, "등교일 미리보기").locator("option");
+  await expect(options).toHaveCount(111);
+  await expect(options.first()).toHaveAttribute("value", "2027-03-03");
+  await click(d, "취소");
   await fold(page, "통학 이동 내역");
   await expect(page.locator(".mobility-detail")).toContainText("최대 편도 35분");
 });
@@ -72,6 +77,10 @@ test("P1 · 자취 계약 공백 7일만 별도 경로와 시간 적용", async 
   // 6,780,000 + 7 × 3,000 / 7 × 75 + 105 × 20
   await expect(r.locator(".total")).toHaveText("680.1만 원");
   await expect(r.locator(".time")).toContainText("43시간 45분");
+  await click(r, "학교 앞 경로·셔틀 비교");
+  await expect(field(d, "등교일 미리보기").locator("option")).toHaveCount(105);
+  await expect(field(d, "등교일 미리보기")).toHaveValue("2027-03-15");
+  await click(d, "취소");
   await fold(page, "학교 앞 이동 내역");
   await expect(page.locator(".mobility-detail")).toContainText("편도별 계산 7/112일");
   await expect(page.locator(".mobility-detail")).toContainText("최대 편도 미확인");

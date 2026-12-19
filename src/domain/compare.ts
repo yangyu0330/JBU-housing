@@ -4,7 +4,7 @@ import { sourceIssue } from "./deals";
 import { buildLeaseLedger } from "./lease";
 import { cashNeeded, interestSchedule } from "./funding";
 import { costBook, type CostBook } from "./cost-book";
-import { dormCharges, resolvePlan, scenarios } from "./plans";
+import { confirmedMonths, dormCharges, resolvePlan, scenarios, selectionKey } from "./plans";
 import { buildDormGraph, rentCap, winners } from "./ranking";
 import { travel } from "./travel";
 import type {
@@ -119,7 +119,7 @@ function cost(
       terms.filter((t) => legs[t - 1].kind === "unknown").map((term) => ({ term, krw: null })),
     );
   const ledgers = planLedgers(rooms, legs, input, calendar, rules, book);
-  const trips = travel(input, plan, legs, calendar, rooms, ledgers, rules.shuttles);
+  const trips = travel(input, plan, legs, calendar, rules.shuttles);
   book.split({ item: "travel" }, trips.rows);
   for (const { months, ...line } of trips.passes) book.monthly(line, months);
   if (only(legs, "home")) optional("fixed", input.home?.fixedKrw);
@@ -241,13 +241,14 @@ function scenario(
       omitted.push({ id: plan.id, reason: issue.reason, roomId: issue.roomId });
       continue;
     }
-    const key = JSON.stringify([legs, plan.passMonths ?? {}, plan.extras ?? []]);
+    const passMonths = confirmedMonths(plan, selectionKey(plan, selected));
+    const key = JSON.stringify([legs, passMonths ?? {}, plan.extras ?? []]);
     if (seen.has(key)) {
       omitted.push({ id: plan.id, reason: "duplicate", equivalentId: seen.get(key) });
       continue;
     }
     seen.set(key, plan.id);
-    const result = cost(input, plan, legs, rooms, calendar, rules);
+    const result = cost(input, { ...plan, passMonths }, legs, rooms, calendar, rules);
     rows.push(result.row);
     ledgers[plan.id] = result.ledgers;
     daily.set(plan.id, result.daily);
