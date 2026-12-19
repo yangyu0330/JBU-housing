@@ -33,6 +33,7 @@ export type State = {
   changed: boolean;
   scenario: string;
   pairs: Partial<Record<string, Pair>>;
+  termPairs: Partial<Record<string, Pair>>;
 };
 export const initialState: State = {
   screen: "start",
@@ -43,6 +44,7 @@ export const initialState: State = {
   changed: false,
   scenario: "",
   pairs: {},
+  termPairs: {},
 };
 export const yearMonths = monthsFrom(firstYm);
 export const emptyTrip = () => ({ dailyKrw: null, dailyMin: null });
@@ -282,6 +284,7 @@ export function rowName({ terms }: Pick<CostRow, "terms">, input: ComparisonInpu
 type Action =
   | { type: "scenario"; key: string }
   | { type: "pair"; pair: Pair }
+  | { type: "termPair"; pair: Pair }
   | { type: "start"; demo: boolean }
   | { type: "go"; screen: Screen }
   | { type: "back" | "edit" | "cancel" | "reset" }
@@ -292,12 +295,18 @@ function commit(state: State, saved: Snapshot): State {
   const keep =
     state.saved &&
     JSON.stringify(scenarios(selectedInput(state.saved))) === JSON.stringify(pending);
+  const remaining = new Set(pending.flat().map(String));
+  const scenario = state.scenario
+    .split("-")
+    .filter((n) => remaining.has(n))
+    .join("-");
   return {
     ...state,
     saved,
     changed: true,
-    scenario: keep ? state.scenario : "",
-    pairs: keep ? state.pairs : {},
+    scenario,
+    pairs: keep ? state.pairs : { [scenario]: state.pairs[state.scenario] },
+    termPairs: keep ? state.termPairs : { [scenario]: state.termPairs[state.scenario] },
   };
 }
 
@@ -307,6 +316,8 @@ export function reducer(state: State, action: Action): State {
       return { ...state, scenario: action.key };
     case "pair":
       return { ...state, pairs: { ...state.pairs, [state.scenario]: action.pair } };
+    case "termPair":
+      return { ...state, termPairs: { ...state.termPairs, [state.scenario]: action.pair } };
     case "start":
       return action.demo
         ? {

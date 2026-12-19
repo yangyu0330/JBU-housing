@@ -162,10 +162,17 @@ export function HousingApp() {
     });
     return () => cancelAnimationFrame(timer);
   }, [state.saved, state.screen, editor]);
+  // Save the visible initial pair before sorting, filtering or leaving the results screen.
+  function rememberPair() {
+    if (state.screen !== "result" || state.pairs[state.scenario]) return;
+    const rooms = comparison?.rows.filter((r) => r.terms.some((leg) => leg.kind === "rent"));
+    if (rooms && rooms.length >= 2) dispatch({ type: "pair", pair: [rooms[0].id, rooms[1].id] });
+  }
   function write(next: Snapshot, apply = false) {
     try {
       if (w && next !== w) checkPassScope(w.input, next.input);
       if (apply || (!state.draft && state.saved)) validateResult(next, data);
+      rememberPair();
       setProblem("");
       setNotice("");
       dispatch({ type: apply ? "apply" : "write", value: next });
@@ -209,6 +216,7 @@ export function HousingApp() {
       return;
     }
     position.current = window.scrollY;
+    rememberPair();
     setProblem("");
     dispatch({ type: "go", screen: "areas" });
   }
@@ -358,8 +366,11 @@ export function HousingApp() {
             setScenario={(key) => dispatch({ type: "scenario", key })}
             pair={state.pairs[state.scenario]}
             setPair={(pair) => dispatch({ type: "pair", pair })}
+            termPair={state.termPairs[state.scenario]}
+            setTermPair={(pair) => dispatch({ type: "termPair", pair })}
             loading={loading}
             edit={() => {
+              rememberPair();
               setProblem("");
               dispatch({ type: "edit" });
             }}

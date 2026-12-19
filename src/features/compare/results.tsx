@@ -50,6 +50,8 @@ type Props = Actions & {
   setScenario: (key: string) => void;
   pair?: Pair;
   setPair: (pair: Pair) => void;
+  termPair?: Pair;
+  setTermPair: (pair: Pair) => void;
   filtered: Filtered | null;
   loading: boolean;
   error: string;
@@ -194,6 +196,8 @@ export function Results({
   setScenario,
   pair,
   setPair,
+  termPair,
+  setTermPair,
   planning,
   preferences,
   filtered,
@@ -502,7 +506,9 @@ export function Results({
             />
           )}
           {dormGraph && <GraphPanel graph={dormGraph} days={days} />}
-          {showGraphFallback && <TermPanel rows={rows} name={name} />}
+          {showGraphFallback && (
+            <TermPanel rows={rows} name={name} selection={termPair} setSelection={setTermPair} />
+          )}
         </div>
         <div className="pair-wrap">
           <PairPanel

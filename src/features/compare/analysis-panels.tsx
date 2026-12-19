@@ -1,5 +1,5 @@
 import dynamic from "next/dynamic";
-import { Component, useState, type ReactNode } from "react";
+import { Component, type ReactNode } from "react";
 import { ArrowLeftRight, ChartNoAxesCombined, ChevronDown, MapPin } from "lucide-react";
 import { Select } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
@@ -83,13 +83,22 @@ export function GraphPanel({ graph, days }: { graph: DormGraph; days: number }) 
     </section>
   );
 }
-export function TermPanel({ rows, name }: { rows: CostRow[]; name: (r: CostRow) => string }) {
-  const [selection, setSelection] = useState<string[]>([]);
+export function TermPanel({
+  rows,
+  name,
+  selection,
+  setSelection,
+}: {
+  rows: CostRow[];
+  name: (r: CostRow) => string;
+  selection?: Pair;
+  setSelection: (pair: Pair) => void;
+}) {
   const home = rows.find((r) => r.terms.every((l) => l.kind === "home"));
   const dorm = rows.find((r) => r.terms.every((l) => l.kind === "dorm"));
-  const a = rows.find((r) => r.id === selection[0]) ?? home ?? rows[0];
+  const a = rows.find((r) => r.id === selection?.[0]) ?? home ?? rows[0];
   const b =
-    rows.find((r) => r.id === selection[1] && r !== a) ??
+    rows.find((r) => r.id === selection?.[1] && r !== a) ??
     (dorm !== a ? dorm : undefined) ??
     rows.find((r) => r !== a);
   const options = rows.map((r) => [r.id, name(r)] as const);

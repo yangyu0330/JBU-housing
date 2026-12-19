@@ -40,6 +40,24 @@ test("U05·U21 · 선발 가정과 비교 방향을 지역 탐색, 수정 취소
   await check();
 });
 
+test("U05·U21 · 학기별 비교를 복원하고 확정되지 않은 학기의 선발 가정을 유지", async ({ page }) => {
+  await start(page);
+  await select(page, "1학기 입사", "pending");
+  await select(page, "첫 번째 계획", gy);
+  await select(page, "두 번째 계획", front);
+  await click(page, "자취 지역 찾기");
+  await click(page, "이전");
+  await expect(field(page, "첫 번째 계획")).toHaveValue(gy);
+  await expect(field(page, "두 번째 계획")).toHaveValue(front);
+  await select(page, "2학기 입사", "pending");
+  const selected = page.locator(".scenario-list button").last();
+  await selected.click();
+  await select(page, "1학기 입사", "selected");
+  await expect(selected).toHaveAttribute("aria-pressed", "true");
+  await expect(selected).toContainText("2학기 선발");
+  await expect(plan(page, "dorm").locator(".total")).toHaveText("242만 원");
+});
+
 test("U14 · 다른 방이 남아도 이탈한 비교 대상을 자동 교체하지 않음", async ({ page }) => {
   await start(page);
   await plan(page, gy).locator("summary").first().click();
