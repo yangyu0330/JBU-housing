@@ -118,7 +118,7 @@ function cost(
       terms.filter((t) => legs[t - 1].kind === "unknown").map((term) => ({ term, krw: null })),
     );
   const ledgers = planLedgers(rooms, legs, input, calendar, rules, book);
-  const trips = travel(input, plan, legs, calendar, rooms, ledgers);
+  const trips = travel(input, plan, legs, calendar, rooms, ledgers, rules.shuttles);
   book.split({ item: "travel" }, trips.rows);
   for (const { months, ...line } of trips.passes) book.monthly(line, months);
   if (only(legs, "home")) optional("fixed", input.home?.fixedKrw);
@@ -185,6 +185,7 @@ function cost(
     timing: book.timing(),
     skipped,
     routes: trips.rows,
+    mobility: trips.mobility,
     annualKrw: sum(lines.map((l) => l.krw)),
     annualMin: unknown ? null : trips.minutes,
     upfrontKrw: first ? first.dueKrw : 0,

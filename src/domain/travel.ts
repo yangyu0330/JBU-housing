@@ -14,6 +14,10 @@ import type {
   Trip,
 } from "./types";
 
+import { journeyDay, validateJourney } from "./journey";
+import { emptyMobility, recordDay } from "./mobility";
+import type { ShuttleTrip } from "./shuttle";
+
 type When = RouteOverride["when"];
 
 export function whenKey(when: When) {
@@ -22,6 +26,7 @@ export function whenKey(when: When) {
   return when.term + "/" + (when.weekday ?? "");
 }
 function validateTrip(trip: Trip) {
+  if (trip.journey) validateJourney(trip.journey);
   nonnegative(trip.dailyKrw, "왕복비");
   if (trip.dailyMin !== null && (integer(trip.dailyMin) < 0 || trip.dailyMin > 1440))
     throw new Error("왕복 시간은 0~1,440분으로 입력해 주세요.");
@@ -60,16 +65,37 @@ function fareAt(route: RouteInput, months: string[] | undefined, date: string, o
   return months?.length ? route.dailyKrw : null;
 }
 
+function valuesOn(
+  route: RouteInput,
+  months: string[] | undefined,
+  override: Trip | undefined,
+  date: string,
+  term: TermNo,
+  notices: readonly ShuttleTrip[],
+) {
+  const trip = override ?? route;
+  if (!trip.journey) return { fare: fareAt(route, months, date, override), minutes: trip.dailyMin };
+  // A specific override already describes the out-of-pocket journey on that day.
+  const pass = !override && !!route.pass && !!months?.includes(date.slice(0, 7));
+  const journey = journeyDay(trip.journey, date, term, notices, pass);
+  return { fare: journey.fareKrw, minutes: journey.durationMin, journey };
+}
+
 // An unselected weekday can still appear in a projection from 1 to D days.
 // With different rates on those dates there is no single break-even day.
-function projectionFare(route: RouteInput, months: string[] | undefined, calendar: Attendance) {
-  if (!route.pass && !route.overrides?.length) return route.dailyKrw;
+function projectionFare(
+  route: RouteInput,
+  months: string[] | undefined,
+  calendar: Attendance,
+  notices: readonly ShuttleTrip[],
+) {
+  if (!route.journey && !route.pass && !route.overrides?.length) return route.dailyKrw;
   let first: number | undefined;
   for (const term of terms) {
     for (const date of calendar.byTerm[term - 1].possibleDates) {
       const override = overrideFor(route, date, term);
       if (override === "home") return null;
-      const fare = fareAt(route, months, date, override);
+      const { fare } = valuesOn(route, months, override, date, term, notices);
       if (fare === null || (first !== undefined && first !== fare)) return null;
       first = fare;
     }
@@ -85,7 +111,9 @@ export function travel(
   calendar: Attendance,
   rooms: RentalChoice[],
   ledgers: Record<string, LeaseLedger | null>,
+  notices: readonly ShuttleTrip[] = [],
 ) {
+  const mobility = emptyMobility();
   const routes = new Map<string, RouteInput>([
     ["home", input.home ?? unknown],
     [
@@ -131,14 +159,16 @@ export function travel(
         }
         override = overrideFor(route, date, term);
       }
-      const trip = override && override !== "home" ? override : route;
+      if (override === "home") throw new Error("본가 경로는 직접 입력해 주세요.");
       const key = term + "/" + id;
       const current = summaries.get(key) ?? { term, routeId: id, days: 0, krw: 0, minutes: 0 };
       current.days++;
       const months = plan.passMonths?.[id] ?? route.pass?.months;
-      const fare = fareAt(route, months, date, override === "home" ? undefined : override);
+      const { fare, minutes, journey } = valuesOn(route, months, override, date, term, notices);
+      recordDay(mobility, date, journey);
+      if (minutes !== null && minutes > 1440) throw new Error("왕복 시간은 하루를 넘을 수 없어요.");
       current.krw = sum([current.krw, fare]);
-      current.minutes = sum([current.minutes, trip.dailyMin]);
+      current.minutes = sum([current.minutes, minutes]);
       summaries.set(key, current);
     }
   }
@@ -172,11 +202,12 @@ export function travel(
   const route = routes.get(id);
   const daily =
     route && (id === "home" || id === "dorm") && legs.every((l) => l.kind === id)
-      ? projectionFare(route, plan.passMonths?.[id] ?? route.pass?.months, calendar)
+      ? projectionFare(route, plan.passMonths?.[id] ?? route.pass?.months, calendar, notices)
       : null;
   return {
     rows,
     passes,
+    mobility,
     daily,
     minutes: sum(rows.map((r) => r.minutes)),
   };

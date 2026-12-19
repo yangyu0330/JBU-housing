@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { ComparisonInput, Rules } from "@/domain/types";
 import academic from "./academic-2027.json";
 import demo from "./demo.json";
+import { notices } from "./shuttles";
 
 const amount = z.number().int().nonnegative();
 const term = z
@@ -15,7 +16,11 @@ const term = z
   })
   .refine((t) => t.start <= t.end && t.closed.every((d) => t.start <= d && d <= t.end));
 const ruleSchema = z.strictObject({ year: amount, terms: z.tuple([term, term]) });
-export const rules: Rules = ruleSchema.parse(academic.rules);
+const academicRules = ruleSchema.parse(academic.rules);
+export const rules: Rules = {
+  ...academicRules,
+  shuttles: notices.filter((t) => t.year === academicRules.year),
+};
 export const sources = academic.sources;
 export const snapshotId = "rent-20261219-v1";
 export const asOf = "2026-12-19";

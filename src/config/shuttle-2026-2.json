@@ -1,0 +1,399 @@
+{
+  "year": 2026,
+  "term": 2,
+  "sourceUrl": "https://www.joongbu.ac.kr/menu.es?mid=a10107020000",
+  "start": "2026-08-31",
+  "end": "2026-12-11",
+  "fareKrw": 0,
+  "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "routes": [
+    {
+      "stop": "대곡",
+      "direction": "fromSchool",
+      "trips": [
+        {
+          "depart": "11:20",
+          "via": true,
+          "line": "백석"
+        },
+        {
+          "depart": "13:20",
+          "via": true,
+          "line": "백석"
+        },
+        {
+          "depart": "14:20",
+          "via": true,
+          "line": "백석"
+        },
+        {
+          "depart": "15:20",
+          "via": true,
+          "line": "백석"
+        },
+        {
+          "depart": "16:00",
+          "via": true,
+          "line": "백석"
+        },
+        {
+          "depart": "16:20",
+          "via": true,
+          "line": "백석"
+        },
+        {
+          "depart": "16:30",
+          "via": true,
+          "line": "백석"
+        },
+        {
+          "depart": "17:00",
+          "via": true,
+          "line": "백석"
+        },
+        {
+          "depart": "17:20",
+          "via": true,
+          "line": "백석"
+        },
+        {
+          "depart": "17:30",
+          "via": true,
+          "line": "백석"
+        },
+        {
+          "depart": "18:20",
+          "via": true,
+          "line": "백석"
+        }
+      ]
+    },
+    {
+      "stop": "백석",
+      "direction": "fromSchool",
+      "trips": [
+        {
+          "depart": "11:20",
+          "line": "백석"
+        },
+        {
+          "depart": "13:20",
+          "line": "백석"
+        },
+        {
+          "depart": "14:20",
+          "line": "백석"
+        },
+        {
+          "depart": "15:20",
+          "line": "백석"
+        },
+        {
+          "depart": "16:00",
+          "line": "백석"
+        },
+        {
+          "depart": "16:20",
+          "line": "백석"
+        },
+        {
+          "depart": "16:30",
+          "line": "백석"
+        },
+        {
+          "depart": "17:00",
+          "line": "백석"
+        },
+        {
+          "depart": "17:20",
+          "line": "백석"
+        },
+        {
+          "depart": "17:30",
+          "line": "백석"
+        },
+        {
+          "depart": "18:20",
+          "line": "백석"
+        }
+      ]
+    },
+    {
+      "stop": "백석",
+      "direction": "toSchool",
+      "trips": [
+        {
+          "depart": "08:20",
+          "line": "백석"
+        },
+        {
+          "depart": "08:25",
+          "line": "백석"
+        },
+        {
+          "depart": "08:30",
+          "line": "백석"
+        },
+        {
+          "depart": "08:50",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "line": "백석"
+        },
+        {
+          "depart": "09:00",
+          "line": "백석"
+        },
+        {
+          "depart": "09:20",
+          "line": "백석"
+        },
+        {
+          "depart": "09:25",
+          "line": "백석"
+        },
+        {
+          "depart": "09:30",
+          "line": "백석"
+        },
+        {
+          "depart": "10:00",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "line": "백석"
+        },
+        {
+          "depart": "10:15",
+          "line": "백석"
+        },
+        {
+          "depart": "10:25",
+          "line": "백석"
+        },
+        {
+          "depart": "11:00",
+          "line": "백석"
+        },
+        {
+          "depart": "12:00",
+          "line": "백석"
+        },
+        {
+          "depart": "14:00",
+          "line": "백석"
+        }
+      ]
+    },
+    {
+      "stop": "삼송",
+      "direction": "fromSchool",
+      "trips": [
+        {
+          "depart": "12:20",
+          "line": "삼송"
+        },
+        {
+          "depart": "13:20",
+          "line": "삼송"
+        },
+        {
+          "depart": "14:00",
+          "line": "삼송"
+        },
+        {
+          "depart": "14:20",
+          "line": "삼송"
+        },
+        {
+          "depart": "15:20",
+          "line": "삼송"
+        },
+        {
+          "depart": "16:00",
+          "line": "삼송"
+        },
+        {
+          "depart": "16:20",
+          "line": "삼송"
+        },
+        {
+          "depart": "17:00",
+          "line": "삼송"
+        },
+        {
+          "depart": "17:20",
+          "line": "삼송"
+        },
+        {
+          "depart": "17:30",
+          "line": "삼송"
+        },
+        {
+          "depart": "18:10",
+          "line": "삼송"
+        },
+        {
+          "depart": "18:20",
+          "line": "삼송"
+        },
+        {
+          "depart": "19:20",
+          "line": "삼송"
+        }
+      ]
+    },
+    {
+      "stop": "삼송",
+      "direction": "toSchool",
+      "trips": [
+        {
+          "depart": "08:20",
+          "arrive": "08:40",
+          "line": "삼송"
+        },
+        {
+          "depart": "08:35",
+          "arrive": "08:55",
+          "line": "삼송"
+        },
+        {
+          "depart": "08:40",
+          "arrive": "09:00",
+          "line": "삼송"
+        },
+        {
+          "depart": "08:50",
+          "arrive": "09:10",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "line": "삼송"
+        },
+        {
+          "depart": "09:00",
+          "arrive": "09:20",
+          "line": "삼송"
+        },
+        {
+          "depart": "09:10",
+          "arrive": "09:30",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "line": "삼송"
+        },
+        {
+          "depart": "09:30",
+          "arrive": "09:50",
+          "line": "삼송"
+        },
+        {
+          "depart": "10:00",
+          "arrive": "10:20",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "line": "삼송"
+        },
+        {
+          "depart": "10:10",
+          "arrive": "10:30",
+          "line": "삼송"
+        },
+        {
+          "depart": "10:30",
+          "arrive": "10:50",
+          "line": "삼송"
+        },
+        {
+          "depart": "11:20",
+          "arrive": "11:40",
+          "line": "삼송"
+        },
+        {
+          "depart": "13:20",
+          "arrive": "13:40",
+          "line": "삼송"
+        },
+        {
+          "depart": "14:20",
+          "arrive": "14:40",
+          "line": "삼송"
+        },
+        {
+          "depart": "15:20",
+          "arrive": "15:40",
+          "line": "삼송"
+        }
+      ]
+    },
+    {
+      "stop": "원흥",
+      "direction": "fromSchool",
+      "trips": [
+        {
+          "depart": "18:10",
+          "via": true,
+          "line": "삼송"
+        },
+        {
+          "depart": "18:20",
+          "via": true,
+          "line": "삼송"
+        },
+        {
+          "depart": "19:20",
+          "via": true,
+          "line": "삼송"
+        }
+      ]
+    },
+    {
+      "stop": "원흥",
+      "direction": "toSchool",
+      "trips": [
+        {
+          "depart": "08:25",
+          "arrive": "08:55",
+          "via": true,
+          "line": "삼송"
+        },
+        {
+          "depart": "09:20",
+          "arrive": "09:50",
+          "via": true,
+          "line": "삼송"
+        },
+        {
+          "depart": "10:20",
+          "arrive": "10:50",
+          "via": true,
+          "line": "삼송"
+        }
+      ]
+    }
+  ]
+}

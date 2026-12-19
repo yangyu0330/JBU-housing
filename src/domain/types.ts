@@ -1,3 +1,7 @@
+import type { Journey } from "./journey";
+import type { Mobility } from "./mobility";
+import type { ShuttleTrip } from "./shuttle";
+
 export type Point = { lat: number; lng: number };
 export type House = "단독다가구" | "연립다세대" | "오피스텔";
 export type Pair = { depositKrw: number; rentKrw: number };
@@ -51,7 +55,7 @@ export type Term = {
   scholarshipKrw: number;
   feeBasis: "notice" | "assumed";
 };
-export type Rules = { year: number; terms: [Term, Term] };
+export type Rules = { year: number; terms: [Term, Term]; shuttles?: ShuttleTrip[] };
 export type Schedule = {
   weekdays: number[];
   secondWeekdays?: number[];
@@ -59,7 +63,7 @@ export type Schedule = {
   remove: string[];
 };
 export type TermNo = 1 | 2;
-export type Trip = { dailyKrw: number | null; dailyMin: number | null };
+export type Trip = { dailyKrw: number | null; dailyMin: number | null; journey?: Journey };
 export type RouteOverride = {
   when: { term: TermNo; weekday?: number } | { ym: string } | { date: string };
   use: "home" | Trip;
@@ -179,6 +183,7 @@ export type CostRow = {
   lines: Line[];
   timing: Timing;
   routes: RouteSummary[];
+  mobility?: Mobility;
   annualKrw: number | null;
   upfrontKrw: number | null;
   skipped: string[];
