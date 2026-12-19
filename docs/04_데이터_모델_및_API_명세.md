@@ -120,7 +120,7 @@ type Term = {
   scholarshipKrw: number
   feeBasis: 'notice' | 'assumed'
 }
-type Rules = { year: number, terms: [Term, Term] }
+type Rules = { year: number, terms: [Term, Term], shuttles?: ShuttleTrip[] }
 type Schedule = {
   weekdays: number[]
   secondWeekdays?: number[]
@@ -128,14 +128,14 @@ type Schedule = {
   remove: string[]
 }
 type TermNo = 1 | 2
-type Trip = { dailyKrw: number | null, dailyMin: number | null }
+type Trip = { dailyKrw: number | null, dailyMin: number | null, journey?: Journey }
 type RouteOverride = {
   when: { term: TermNo, weekday?: number } | { ym: string } | { date: string }
   use: 'home' | Trip
 }
 type RouteInput = Trip & {
   overrides?: RouteOverride[]
-  pass?: { monthlyKrw: number | null, months: string[] }
+  pass?: { monthlyKrw: number | null, months: string[], regularKrw?: number | null }
 }
 type Extra = {
   label: string
@@ -144,6 +144,7 @@ type Extra = {
   frequency: 'once' | 'manual' | 'schoolDay' | 'month' | 'term'
   count?: number
   months?: string[]
+  previousMonths?: string[]
 }
 type DormTerm = {
   status: 'selected' | 'pending' | 'excluded'
@@ -159,17 +160,25 @@ type Plan = {
   id: string
   terms: [Leg, Leg]
   passMonths?: Record<string, string[]>
+  selectedPassMonths?: Record<string, Record<string, string[]>>
   extras?: Extra[]
 }
-type Source =
+type TransactionSource =
   | { kind: 'deal', snapshotId: string, dealId: string }
   | { kind: 'mode', snapshotId: string, months: number }
-  | { kind: 'manual' }
+type Source = TransactionSource
+  | { kind: 'manual', reference?: Pair & { source: TransactionSource, spans: LeaseSpan[] } }
 type LeaseSpan = { start: string, end: string, cycle: 'calendar' | 'anniversary' }
 type Charge = 'standard' | number | null
-type MonthEdit = { ym: string, rent?: Charge, bills?: Charge }
+type MonthEdit = {
+  ym: string
+  previous?: Partial<Record<'rent' | 'bills', Charge>>
+  rent?: Charge
+  bills?: Charge
+}
 type RentalChoice = Pair & RouteInput & {
   id: string
+  name?: string
   areaCode: string | null
   source: Source
   entry: 'new' | 'existing'
@@ -241,7 +250,8 @@ type ComparisonInput = {
 |---|---|
 | `weekdays`, `secondWeekdays` | 2학기 생략 시 1학기와 같다. 빈 배열은 정기 등교 없음이다. 두 학기 밖의 날짜 예외는 무시한다. |
 | `overrides` | 해당 날짜 → 학기와 요일 → 해당 월 → 학기 → 기본 왕복값 순으로 한 쌍을 선택한다. 같은 우선순위 중복은 거절한다. 본가 자체에는 다시 `home`을 지정할 수 없다. |
-| `pass`, `passMonths` | 정기권 월 단가와 이용 월을 저장한다. 일부 기간만 쓸 때는 계획별로 확인한 월 배열을 경로 ID에 연결한다. 본가는 `home`, 방은 방 ID, 대체 경로는 `gap/방ID`다. 빈 배열은 사용 안 함이며 혼합 계획에서 미확인 상태는 필드 생략으로 구분한다. |
+| `pass`, `passMonths` | 정기권 월 단가와 이용 월, 미적용 월의 일반 왕복비 `regularKrw`를 저장한다. 일부 기간만 쓸 때는 계획별로 확인한 월 배열을 경로 ID에 연결한다. 본가는 `home`, 방은 방 ID, 대체 경로는 `gap/방ID`다. 빈 배열은 사용 안 함이며 혼합 계획에서 미확인 상태는 필드 생략으로 구분한다. |
+| `selectedPassMonths` | 대기 중인 수경재 학기 중 해당 계획에서 선발로 가정한 학기만 키에 넣는다. `1`, `2`, `1-2` 각각에 경로별 이용 월을 저장한다. 해당 학기가 없으면 기본 `passMonths`를 읽는다. 다른 조합의 확인값을 가져오지 않는다. |
 | `filter.term`, `source` | 거래 검색은 전체·단기·정확한 개월 수 중 선택한다. 개별 선택은 저장한 버전과 ID, 대표 조합은 버전·권역·보증금·월세·기간을 검사한다. `manual`은 필터와 독립이며 `areaCode: null`이 가능하다. |
 | `entry`, `preWindowKrw` | 신규 또는 거주 중 여부, 이번 선택 때문에 비교 시작 전 새로 부담하는 비용이다. 0은 없음, `null`은 미정이다. 같은 학기·월에 귀속한 선납액은 다시 넣지 않는다. |
 | `paidAtEntryKrw` | 기숙사는 해당 학기, 자취는 해당 방의 첫 입주 자금에서 이미 낸 금액이다. 기본값은 0이다. 입주 잔액에서만 뺀다. 이미 입주한 기존 방은 새 입주 자금이 0원이다. |
@@ -321,7 +331,7 @@ type ComparisonInput = {
 }
 ```
 
-예시의 두 방은 과거 대표 가격을 참고해 새 학년도에 3월부터 계약하는 가정이다. 과거 계약의 날짜를 개인 계약에 그대로 넣지 않는다. 가격·기간을 바꾸거나 구간을 나누면 `source.kind = 'manual'`로 바꾸고 원래 거래와 별도로 보존한다. 복사한 계획과 방에는 새 ID를 부여한다.
+예시의 두 방은 과거 대표 가격을 참고해 새 학년도에 3월부터 계약하는 가정이다. 과거 계약의 날짜를 개인 계약에 그대로 넣지 않는다. 가격·기간을 바꾸거나 구간을 나누면 `source.kind = 'manual'`로 바꾼다. `source.reference`에는 참고한 거래나 대표 조합의 식별 정보와 수정 전 보증금·월세·계약 구간을 남긴다. 같은 가격으로 기간만 바꿨는지 표시할 때 이 값을 사용한다. 복사한 계획과 방에는 새 ID를 부여한다.
 
 **학기만 계약한 가상 견적**은 학생 A의 학교 앞 단가와 같은 금액으로 계산한다. 사용자 확인에 따라 8월 말은 면제하고 다른 부분월은 전액 납부하는 예시다.
 
@@ -358,20 +368,32 @@ type MonthBill = {
 }
 type LeaseLedger = {
   months: MonthBill[]
+  allCharges: MonthBill[]
   standardRentMonths: number
   standardRentKrw: number
   remainingRentKrw: number | null
   remainingBillsKrw: number | null
   uncoveredDates: string[]
 }
-type Line = { item: string, krw: number | null, count?: number, unitKrw?: number | null }
+type Line = {
+  item: string, krw: number | null, roomId?: string
+  count?: number, unitKrw?: number | null, frequency?: Extra['frequency']
+}
 type Entry = { placeId: string, start: string, dueKrw: number | null, depositKrw: number }
 type ResolvedLeg = Stay | { kind: 'dorm' }
+type RouteSummary = {
+  term: TermNo, routeId: string, days: number
+  defaultDates: string[], passMonths?: string[] | null
+  krw: number | null, minutes: number | null
+}
 type CostRow = {
   id: string
   terms: [ResolvedLeg, ResolvedLeg]
   entries: Entry[]
   lines: Line[]
+  timing: { termsKrw: [number | null, number | null], otherKrw: number | null }
+  routes: RouteSummary[]
+  mobility?: Mobility
   annualKrw: number | null
   upfrontKrw: number | null
   skipped: string[]
@@ -382,6 +404,8 @@ type CostRow = {
 }
 type Omission = {
   id: string
+  roomId?: string
+  equivalentId?: string
   reason: 'dormExcluded' | 'pending' | 'noData' | 'outOfFilter' | 'versionChanged' | 'duplicate'
 }
 type DormPoint = { days: number, homeKrw: number, dormKrw: number }
@@ -436,8 +460,10 @@ declare function compareRentals(
 
 - 처음부터 `filterDeals` 결과를 `summarize`에 주고 같은 배열에 자료 버전을 붙여 `compare`에 전달한다. 읽기 실패는 `null`, 일치 0건은 `deals: []`다. 모든 권역을 집계하되 1건 이상만 화면에 노출한다.
 - `days`는 두 `termDays`의 합이다. `maxDays`는 모든 평일에 같은 날짜 예외를 적용한 일수다. `base`는 대기 학기의 미선발 대안을 적용한다. `alternatives`에는 대기 학기 중 선발로 바꾼 학기 번호와 새 비교 결과를 담는다. 대기 학기가 없으면 빈 배열이다.
-- 행 ID는 `Plan.id`다. `terms`에는 실제 적용한 두 거주지를 반환한다. 위 대기 예시는 기본 231만 원, `selectedTerms: [2]`이면 220만 원이며 본가 단독 행은 없다. 대기 학기가 두 개면 `[1]`, `[2]`, `[1,2]` 순으로 계산한다. `unknown`이 남으면 그 행의 연간 비용·시간만 보류한다.
+- 행 ID는 `Plan.id`다. `terms`에는 실제 적용한 두 거주지를 반환한다. 위 대기 예시는 기본 231만 원, `selectedTerms: [2]`이면 220만 원이며 본가 단독 행은 없다. 대기 학기가 두 개면 `[1]`, `[2]`, `[1,2]` 순으로 계산한다. `unknown`이 남으면 그 행의 연간 비용을 보류한다. 시간은 실제 등교일에 필요한 경로가 미정일 때 보류한다.
+- `routes`에는 학기·경로별로 실제 출발한 일수와 비용·시간을 담는다. `defaultDates`는 날짜·요일 등 예외 경로가 적용된 날을 뺀 기본 경로 이용일이다. 정기권을 연결한 경로의 `passMonths`는 미확인이면 `null`, 미사용으로 확인하면 빈 배열이다.
 - `omitted`는 계획 전체를 뺀 사유다. 같은 내용의 중복 행, 완전히 미지원인 행, 연결된 거래의 누락·버전 변경·필터 이탈을 구분한다. 미선발·대기 시 대안 없이 두 학기 모두 입사 불가라면 해당 사유를 표시한다. 다른 학기에 확정된 거주가 있으면 행을 남긴다.
+- 거래 조건 때문에 빠진 계획의 `roomId`는 원인이 된 방을 가리킨다. 중복 계획의 `equivalentId`는 현재 비교표에 남아 있는 동일 계획을 가리킨다. `allCharges`는 비교 기간 전후를 포함한 실제 청구 회차다.
 - `ledgers[planId][roomId]`에 해당 계획의 방별 청구표를 넣는다. 계약 미정은 `null`, 그 외에는 비교 기간의 청구 기준월 12행과 잔여액을 반환한다. `outside`는 그달에 시작하는 청구 회차가 없다는 뜻이다. `buildLeaseLedger`는 전체 기본 월세 횟수를 구한다. `compare`는 공통 청구에 해당하는 회차를 제외한 `standardRentMonths`를 계획별로 저장한다. `periods`에 실제 회차 구간을 담는다. `uncoveredDates`는 방에 배정된 학기 중 계약 밖 등교일이다. `buildLeaseLedger`의 `schoolDates`에는 해당 계획에서 이 방을 쓰는 학기의 등교일만 넘긴다.
 - `annualKrw`는 선택에 따라 달라지는 `lines`의 합이다. 공통 청구는 이 합계와 `lines`에서 모두 제외한다. 미정 항목은 `krw: null`로 남기고 합계를 보류한다. `skipped`에는 꺼 둔 항목만 남긴다. 공통 부담은 `Result.common`으로 한 번 표시한다. 세부 계산은 [05 문서](./05_계산엔진_상세설계.md)를 따른다.
 - `entries`는 입주 순서별 필요 잔액과 보증금이다. `upfrontKrw`는 첫 신규 입주의 잔액, `refundableKrw`는 해당 시점의 반환 예정 보증금이다. 신규 입주가 없으면 입주 잔액은 0, 현재 보증금은 따로 보존한다. 잔여 월세와 관리비는 별도 필드다.

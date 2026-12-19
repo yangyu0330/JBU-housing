@@ -6,7 +6,7 @@
 
 **멋쟁이사자처럼 교내 해커톤 철야톤** · [P2 생활비와 계약 계획](./docs/09_P2_구현_및_검수.md) · [P1 경로·셔틀 비교](./docs/08_P1_구현_및_검수.md) · [P0 검수](./docs/07_P0_구현_및_검수.md)
 
-[서비스 기획서](./집부대_서비스_기획서.md) · [지역별 월세 집계](./rent_by_area.csv)
+[P0~P2 통합 검수](./docs/10_P0_P2_통합_검수.md) · [서비스 기획서](./집부대_서비스_기획서.md) · [지역별 월세 집계](./rent_by_area.csv)
 
 | 시작 | 월~목 등교 | 월요일 공강 |
 | --- | --- | --- |
@@ -57,13 +57,14 @@ npm run dev
 자료 검사에는 Python 3.10 이상이 필요합니다. 별도 Python 패키지는 사용하지 않습니다. `npm run check`는 타입, 린트, 서식, 계산, CSV 변환과 배포 파일의 일치 여부를 검사합니다.
 
 ```sh
-npm run check
-npm run build
 npm exec -- playwright install chromium --only-shell
-npm run test:e2e
+npm exec -- playwright install webkit
+npm run check:release
 ```
 
-브라우저 테스트는 127.0.0.1의 3190번 포트에서 빌드한 앱을 시작하고 종료합니다. WebKit은 `npm exec -- playwright install webkit` 후 `npm run test:e2e:webkit`으로 확인합니다. 두 브라우저가 설치된 상태에서 `npm run test:providers`를 실행하면 3191번 포트에서 실제 앱과 모의 외부 응답을 연결해 검증합니다. 발표용으로는 빌드 후 `npm start`를 실행합니다. 자료를 갱신할 때는 `npm run data:build`로 세 CSV를 검증하고 JSON을 재생성합니다.
+`npm run check:release`는 `check`를 실행한 뒤 모의 지도 SDK용 빌드와 키 없는 기본 빌드를 Chromium과 WebKit에서 검사합니다. 127.0.0.1의 3190번 포트에서 발표 리허설 등 화면 테스트를 실행하고 3191번에서 장소·경로 조회에 모의 응답을 연결합니다. 실행 전에 두 포트를 비워 두세요. [검수 범위와 결과](./docs/10_P0_P2_통합_검수.md)에 외부 서비스 확인이 필요한 항목을 구분했습니다.
+
+일부만 다시 확인하려면 `npm run build` 후 `npm run test:e2e`, `npm run test:e2e:webkit`, `npm run test:providers` 중 원하는 검사를 실행하세요. 통합 검수 직후에는 지도 키 없이 빌드한 앱을 `npm start`로 볼 수 있습니다. 실제 지도 키를 사용하려면 설정 후 다시 빌드하세요. 자료를 갱신할 때는 `npm run data:build`로 세 CSV를 검증하고 JSON을 재생성합니다.
 
 ### 선택 설정
 
@@ -89,6 +90,7 @@ npm run test:e2e
 | [07. P0 구현 및 검수](./docs/07_P0_구현_및_검수.md) | 검증한 커밋과 실행 환경, 기대값과 관측값, 미확인 항목 |
 | [08. P1 구현 및 검수](./docs/08_P1_구현_및_검수.md) | 경로·셔틀 시연, API 검증 범위, 학기별 운행표 갱신과 P01~P05 |
 | [09. P2 구현 및 검수](./docs/09_P2_구현_및_검수.md) | 공동 자취와 대출, 근무시간, 4년 비교, LH 공고와 지역 월세지수 갱신, H01~H07 |
+| [10. P0~P2 통합 검수](./docs/10_P0_P2_통합_검수.md) | 85개 인수 조건별 근거, 단계 간 오류 수정, 발표 리허설, 외부 연동 확인 범위 |
 
 ## 하루 더 등교하면 선택이 달라질까?
 
