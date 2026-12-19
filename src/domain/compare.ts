@@ -6,7 +6,7 @@ import { cashNeeded, interestSchedule } from "./funding";
 import { costBook, type CostBook } from "./cost-book";
 import { confirmedMonths, dormCharges, resolvePlan, scenarios, selectionKey } from "./plans";
 import { buildDormGraph, rentCap, winners } from "./ranking";
-import { travel } from "./travel";
+import { extraBasis, travel } from "./travel";
 import type {
   Comparison,
   ComparisonInput,
@@ -157,28 +157,17 @@ function cost(
     }
     entries.push({ placeId: room.id, start, dueKrw, depositKrw, ...(funding ? { funding } : {}) });
   }
-  const active = (id: string) => trips.rows.filter((r) => r.routeId === id);
-  function addExtras(extras: Plan["extras"], id: string, usedTerms: TermNo[]) {
-    const days = terms.map((t) => active(id).find((r) => r.term === t)?.days ?? 0);
+  function addExtras(extras: Plan["extras"], id?: string) {
+    if (!extras?.length) return;
+    const { days, active } = extraBasis(legs, trips.departures, id);
+    if (id && !active.length) return;
     const roomId = rooms.some((r) => r.id === id) ? id : undefined;
-    for (const item of extras ?? []) book.extra(item, days, usedTerms, roomId);
+    for (const item of extras) book.extra(item, days, active, roomId);
   }
-  const homeTerms = terms.filter(
-    (n) => legs[n - 1].kind === "home" || active("home").some((r) => r.term === n),
-  );
-  if (homeTerms.length) addExtras(input.home?.extras, "home", homeTerms);
-  if (dormTerms.length) addExtras(input.dorm?.extras, "dorm", dormTerms);
-  for (const room of rooms)
-    addExtras(
-      room.extras,
-      room.id,
-      terms.filter((t) => {
-        const l = legs[t - 1];
-        return l.kind === "rent" && l.roomId === room.id;
-      }),
-    );
-  const usedTerms = terms.filter((t) => !["inactive", "unknown"].includes(legs[t - 1].kind));
-  for (const item of plan.extras ?? []) book.extra(item, calendar.termDays, usedTerms);
+  addExtras(input.home?.extras, "home");
+  addExtras(input.dorm?.extras, "dorm");
+  for (const room of rooms) addExtras(room.extras, room.id);
+  addExtras(plan.extras);
   entries.sort((a, b) => a.start.localeCompare(b.start));
   const first = entries.find(
     (e) => e.placeId === "dorm" || rooms.some((r) => r.id === e.placeId && r.entry === "new"),

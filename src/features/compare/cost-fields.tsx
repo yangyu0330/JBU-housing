@@ -13,6 +13,7 @@ import { extraLine } from "@/domain/plans";
 import type { Extra } from "@/domain/types";
 import { shortWon, won } from "@/lib/format";
 import { yearMonths } from "./model";
+import type { extraPreview } from "./extra-preview";
 
 type OptionalAmount = number | null | undefined;
 export function CostOption({
@@ -120,29 +121,34 @@ const frequencies = [
 export function Extras({
   items = [],
   onChange,
-  days,
-  termCount,
+  preview,
   suggestedMonths,
   scope,
 }: {
   items?: Extra[];
   onChange: (items: Extra[]) => void;
-  days: number;
-  termCount: number;
+  preview: () => ReturnType<typeof extraPreview>;
   suggestedMonths?: string[];
   scope: string;
 }) {
   function edit(index: number, changes: Partial<Extra>) {
     onChange(items.map((item, i) => (index === i ? { ...item, ...changes } : item)));
   }
+  const cases = items.length ? preview() : [];
   return (
     <div className="substack">
       {items.map((item, index) => {
-        let line;
+        let lines;
         try {
-          line = extraLine(item, days, termCount);
+          const estimates = cases.map(({ label, days, termCount }) => ({
+            label,
+            ...extraLine(item, days, termCount),
+          }));
+          lines = estimates.every((l) => l.count === estimates[0].count)
+            ? estimates.slice(0, 1)
+            : estimates;
         } catch {
-          line = null;
+          lines = null;
         }
         return (
           <div className="inset stack" key={index}>
@@ -227,17 +233,24 @@ export function Extras({
                 )}
               </>
             )}
-            {!line ? (
+            {!lines ? (
               <p className="error" data-invalid="true" tabIndex={-1}>
                 단가와 횟수의 합계가 너무 커요.
               </p>
             ) : (
-              <p className="note">
+              <div className="note substack">
                 {item.frequency === "month" && !item.months
                   ? "적용할 월을 선택해 주세요."
-                  : line.count + "회 · " + shortWon(line.krw)}{" "}
-                <small>실제 경로와 거주 학기에 맞춰 다시 계산해요.</small>
-              </p>
+                  : !lines.length
+                    ? "이 항목을 적용할 거주 계획이 없어요."
+                    : lines.map((line, i) => (
+                        <span key={i}>
+                          {lines.length > 1 && line.label + " · "}
+                          {line.count + "회 · " + shortWon(line.krw)}
+                        </span>
+                      ))}
+                <small>실제 출발일과 거주 학기를 반영한 예상 금액이에요.</small>
+              </div>
             )}
           </div>
         );

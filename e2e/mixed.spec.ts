@@ -140,6 +140,35 @@ test("U21·C35 · 수경재 선발 조합에 따라 정기권을 해당 학기�
   await expect(plan(page, "dorm").locator(".total")).toHaveText("220만 원");
 });
 
+test("U22 · 본가 비용의 미리보기와 결과가 전체 통학과 2학기 통학을 구분", async ({ page }) => {
+  await personal(page, "본가 통학");
+  await fold(page, "학기별로 다르게");
+  await click(page, "계획 추가");
+  await select(page, "1학기 거주지", "dorm");
+  await select(page, "2학기 거주지", "home");
+  await fill(page, "본가 왕복비", "22000");
+  const home = page
+    .locator("section.card")
+    .filter({ has: page.getByRole("heading", { name: "본가에서 출발" }) });
+  await fold(home, "비용 더하기");
+  await click(home, "본가 비용·절감 추가");
+  await fill(home, "항목 이름", "식비");
+  await fill(home, "단가", "500");
+  await select(home, "계산 기준", "schoolDay");
+  await expect(home.locator(".note")).toContainText("통학 · 112회 · 5.6만 원");
+  await expect(home.locator(".note")).toContainText("수경재 → 통학 · 55회 · 2.75만 원");
+  await select(home, "계산 기준", "term");
+  await expect(home.locator(".note")).toContainText("수경재 → 통학 · 1회 · 500원");
+  await select(home, "계산 기준", "schoolDay");
+  await click(page, "다음");
+  await click(page, "1학기 입사 확정");
+  await click(page, "비교 결과 보기");
+  const mix = page.locator('.cost-row[data-plan^="mix/"]');
+  await mix.locator("summary").first().click();
+  await expect(mix.locator(".ledger").first()).toContainText("55일 × 500원");
+  await expect(mix.locator(".ledger").first()).toContainText("27,500원");
+});
+
 test("예시를 나갔다가 수경재만 선택하면 본가 요금을 묻지 않음", async ({ page }) => {
   await personal(page, "수경재");
   await click(page, "다음");

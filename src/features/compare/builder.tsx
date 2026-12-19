@@ -38,6 +38,7 @@ import { CustomPlans, FallbackPicker, PassConfirmations } from "./plan-fields";
 import { CostOption, Extras, MoreCosts } from "./cost-fields";
 import { RouteFields } from "./route-fields";
 import { SharedCharges } from "./shared";
+import { extraPreview } from "./extra-preview";
 import type { RoomActions } from "./row-details";
 
 type Props = RoomActions & {
@@ -67,9 +68,8 @@ const titles: Partial<Record<Screen, string>> = {
   rooms: "비교할 자취방을 골라요",
 };
 
-function HomeFields({ w, change }: { w: Snapshot; change: Change }) {
+function HomeFields({ w, change, areas }: Section) {
   const home = w.input.home!;
-  const calendar = attendance(w.input.schedule, rules);
   return (
     <section className="card stack">
       <h2>
@@ -95,8 +95,7 @@ function HomeFields({ w, change }: { w: Snapshot; change: Change }) {
           items={home.extras}
           scope="본가"
           onChange={(extras) => change((d) => (d.input.home!.extras = extras))}
-          days={calendar.days}
-          termCount={calendar.termDays.filter((n) => n > 0).length}
+          preview={() => extraPreview(selectedInput(w), areas, "home")}
         />
       </MoreCosts>
     </section>
@@ -137,7 +136,7 @@ function FirstStep({ w, change, areas }: Section) {
         <Weekdays schedule={w.input.schedule} change={change} />
         <DateExceptions schedule={w.input.schedule} change={change} />
       </section>
-      {usesHome(w) && <HomeFields w={w} change={change} />}
+      {usesHome(w) && <HomeFields w={w} change={change} areas={areas} />}
     </>
   );
 }
@@ -145,7 +144,6 @@ function FirstStep({ w, change, areas }: Section) {
 function DormStep({ w, change, areas }: Section) {
   const input = selectedInput(w);
   const dorm = input.dorm!;
-  const calendar = attendance(input.schedule, rules);
   const involved = terms.filter((t) => input.plans.some((p) => p.terms[t - 1].kind === "dorm"));
   const fallbackHome = input.plans.some((p) =>
     p.terms.some(
@@ -292,8 +290,7 @@ function DormStep({ w, change, areas }: Section) {
             <Extras
               scope="수경재"
               items={dorm.extras}
-              days={involved.reduce((n, t) => n + calendar.termDays[t - 1], 0)}
-              termCount={involved.length}
+              preview={() => extraPreview(input, areas, "dorm")}
               onChange={(extras) => change((d) => (d.input.dorm!.extras = extras))}
             />
           </MoreCosts>
@@ -302,7 +299,7 @@ function DormStep({ w, change, areas }: Section) {
           </a>
         </section>
       )}
-      {(fallbackHome || usesHomeRoute(dorm)) && <HomeFields w={w} change={change} />}
+      {(fallbackHome || usesHomeRoute(dorm)) && <HomeFields w={w} change={change} areas={areas} />}
     </>
   );
 }

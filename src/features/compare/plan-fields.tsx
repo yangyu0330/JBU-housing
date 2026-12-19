@@ -14,6 +14,7 @@ import {
   yearMonths,
 } from "./model";
 import { Extras } from "./cost-fields";
+import { extraPreview } from "./extra-preview";
 import { passReviews, setPassMonths } from "./pass-review";
 import { month } from "@/lib/format";
 
@@ -118,8 +119,7 @@ export function CustomPlans({ w, change, areas }: { w: Snapshot; change: Change;
             <Extras
               scope={"계획 " + (i + 1)}
               items={p.extras}
-              days={calendar.days}
-              termCount={p.terms.filter((l) => l.kind !== "inactive").length}
+              preview={() => extraPreview({ ...input, plans: [p] }, areas)}
               onChange={(v) =>
                 change((d) => (d.input.plans.find((x) => x.id === p.id)!.extras = v))
               }

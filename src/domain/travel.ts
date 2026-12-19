@@ -109,6 +109,25 @@ const unknown: RouteInput = { dailyKrw: null, dailyMin: null };
 
 // The editor and calculator must agree on departure days, including gaps and home overrides.
 type Departure = { term: TermNo; date: string; id: string; route: RouteInput; override?: Trip };
+
+// Per-day costs follow departures, while per-term costs follow residence.
+// A home departure during a dorm or rental term also activates home expenses.
+export function extraBasis(
+  legs: ResolvedLeg[],
+  departures: Pick<Departure, "term" | "id">[],
+  id?: string,
+) {
+  const days = terms.map(
+    (term) => departures.filter((day) => day.term === term && (!id || day.id === id)).length,
+  );
+  const active = terms.filter((term) => {
+    const leg = legs[term - 1];
+    if (!id) return leg.kind !== "inactive" && leg.kind !== "unknown";
+    if (id === "home" && days[term - 1]) return true;
+    return leg.kind === "rent" ? leg.roomId === id : leg.kind === id;
+  });
+  return { days, active };
+}
 export function itinerary(
   input: ComparisonInput,
   legs: ResolvedLeg[],
@@ -244,6 +263,7 @@ export function travel(
   return {
     rows,
     passes,
+    departures: days,
     mobility,
     daily,
     minutes: sum(rows.map((r) => r.minutes)),

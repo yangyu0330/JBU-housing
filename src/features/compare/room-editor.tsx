@@ -20,12 +20,15 @@ import {
   manualSource,
   quoteNote,
   roomTargets,
+  saveRoom,
+  selectedInput,
   roomLabel,
   usesHomeRoute,
 } from "./model";
 import { Billing, Spans } from "./billing";
 import { Extras, InheritedCost, MoreCosts } from "./cost-fields";
 import { RouteFields } from "./route-fields";
+import { extraPreview } from "./extra-preview";
 import { ApplicableDates } from "@/features/mobility/route-button";
 
 export type RoomDraft = {
@@ -410,10 +413,11 @@ export function RoomEditor({
             )}
             <Extras
               scope="이 방"
-              days={assigned.length - gaps}
-              termCount={
-                calendar.byTerm.filter((t) => t.dates.some((d) => assigned.includes(d))).length
-              }
+              preview={() => {
+                const next = structuredClone(workspace);
+                saveRoom(next, room, standalone, targets);
+                return extraPreview(selectedInput(next), areas, room.id);
+              }}
               suggestedMonths={ledger?.months
                 .filter((m) => m.coverage !== "outside")
                 .map((m) => m.ym)}
