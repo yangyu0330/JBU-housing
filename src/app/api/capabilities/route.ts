@@ -1,0 +1,9 @@
+import { reply } from "@/server/route-api";
+
+// This same-origin check never contacts either external provider.
+export function GET() {
+  return reply({
+    places: Boolean(process.env.KAKAO_REST_API_KEY?.trim()),
+    transit: Boolean(process.env.ODSAY_API_KEY?.trim()),
+  });
+}
