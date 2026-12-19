@@ -97,10 +97,12 @@ export type Plan = {
   passMonths?: Record<string, string[]>;
   extras?: Extra[];
 };
-export type Source =
+type TransactionSource =
   | { kind: "deal"; snapshotId: string; dealId: string }
-  | { kind: "mode"; snapshotId: string; months: number }
-  | { kind: "manual" };
+  | { kind: "mode"; snapshotId: string; months: number };
+export type Source =
+  | TransactionSource
+  | { kind: "manual"; reference?: Pair & { source: TransactionSource; spans: LeaseSpan[] } };
 export type LeaseSpan = { start: string; end: string; cycle: "calendar" | "anniversary" };
 export type Charge = "standard" | number | null;
 export type MonthEdit = {
@@ -220,6 +222,8 @@ export type CostRow = {
 };
 export type Omission = {
   id: string;
+  roomId?: string;
+  equivalentId?: string;
   reason: "dormExcluded" | "pending" | "noData" | "outOfFilter" | "versionChanged" | "duplicate";
 };
 export type DormPoint = { days: number; homeKrw: number; dormKrw: number };

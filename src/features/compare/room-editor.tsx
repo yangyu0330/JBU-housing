@@ -17,6 +17,8 @@ import {
   type Snapshot,
   emptyTrip,
   isRoomPlan,
+  manualSource,
+  quoteNote,
   roomTargets,
   roomLabel,
   usesHomeRoute,
@@ -101,7 +103,8 @@ export function RoomEditor({
     original.rentKrw !== room.rentKrw ||
     original.depositKrw !== room.depositKrw ||
     JSON.stringify(original.spans) !== JSON.stringify(room.spans);
-  const source = changed ? { kind: "manual" as const } : original.source;
+  const source = changed ? manualSource(original) : original.source;
+  const note = quoteNote({ ...room, source });
   const linked = input.common?.filter((b) => b.roomId === room.id) ?? [];
   const wasLinked = linked.length > 0;
 
@@ -150,7 +153,12 @@ export function RoomEditor({
   function setPriceField(key: "rentKrw" | "depositKrw", value: number | null) {
     setPrice({ ...price, [key]: value });
     if (value !== null)
-      patch({ [key]: value, ...(before && key === "rentKrw" ? { preWindowKrw: null } : {}) });
+      patch({
+        [key]: value,
+        ...(before && newLease && key === "rentKrw" && value !== room.rentKrw
+          ? { preWindowKrw: null }
+          : {}),
+      });
   }
   function spans(next: LeaseSpan[]) {
     const after = { ...room, spans: next };
@@ -170,8 +178,9 @@ export function RoomEditor({
           : item,
       );
       const outside = next.some((s) => s.start.slice(0, 7) < firstYm);
-      if (!outside) after.preWindowKrw = 0;
-      else if (newLease) after.preWindowKrw = null;
+      if (!outside || !newLease) after.preWindowKrw = 0;
+      else if (JSON.stringify(next) !== JSON.stringify(prior.current.spans))
+        after.preWindowKrw = null;
       prior.current = after;
     } catch {
       // Keep the last valid coverage until both dates in a new span are present.
@@ -237,11 +246,7 @@ export function RoomEditor({
               과거 계약 가격을 참고한 견적이에요. 실제 계약일과 납부 횟수를 확인해 주세요.
             </p>
           ) : (
-            ((changed && original.source.kind !== "manual") || copy) && (
-              <p className="note">
-                가격이나 계약기간을 직접 설정한 가정이에요. 같은 조건의 실거래를 뜻하지 않아요.
-              </p>
-            )
+            note && <p className="note">{note}</p>
           )}
           <label className="field">
             방 이름
@@ -286,6 +291,7 @@ export function RoomEditor({
                 key={entry}
                 pressed={room.entry === entry}
                 onClick={() =>
+                  entry !== room.entry &&
                   patch({
                     entry,
                     preWindowKrw: entry === "existing" || !before ? 0 : null,
@@ -428,6 +434,9 @@ export function RoomEditor({
               onValue={(preWindowKrw) => patch({ preWindowKrw })}
               hint="이번 선택 때문에 3월 전에 추가로 든 비용만 입력해요. 학기분 선납액과 보증금은 제외해요."
             />
+          )}
+          {before && !newLease && (
+            <small>이미 거주 중인 계약의 3월 전 비용은 기존 부담으로 보고 0원으로 계산해요.</small>
           )}
           {newLease ? (
             <Numeric

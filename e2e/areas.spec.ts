@@ -114,6 +114,8 @@ test("U16, U17, U23 · 학기 계약 복사와 부분월 재확인, 취소", asy
   await expect(plan(page, front).locator(".total")).toHaveText("678만 원");
   await clone.locator("summary").first().click();
   await expect(clone).toContainText("직접 설정");
+  await expect(clone).toContainText("같은 월세로 기간만 바꾼 가정");
+  await expect(clone).toContainText("12개월 대표 조합");
   for (const cancel of [true, false]) {
     await click(clone, "계약 수정");
     await click(d, "12개월");
@@ -129,6 +131,7 @@ test("U16, U17, U23 · 학기 계약 복사와 부분월 재확인, 취소", asy
     }
   }
   await expect(clone.locator(".total")).toHaveText("678만 원");
+  await expect(clone).not.toContainText("같은 월세로 기간만 바꾼 가정");
   await click(page, "자취 지역 찾기");
   await expect(page.getByRole("heading", { name: /132건/ })).toBeVisible();
 });

@@ -119,7 +119,11 @@ describe("설계 경계와 합계 일치", () => {
     const input = demoInput();
     const plan = input.plans[0];
     input.plans.push({ ...plan, id: "copy" });
-    expect(run(input).base.omitted).toContainEqual({ id: "copy", reason: "duplicate" });
+    expect(run(input).base.omitted).toContainEqual({
+      id: "copy",
+      reason: "duplicate",
+      equivalentId: plan.id,
+    });
     input.plans.push(plan);
     expect(() => run(input)).toThrow("중복");
   });

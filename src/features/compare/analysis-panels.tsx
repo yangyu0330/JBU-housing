@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { compareRentals } from "@/domain/compare";
 import type { Comparison, CostRow, DormGraph } from "@/domain/types";
 import { duration, particle, shortWon, spokenWon, won } from "@/lib/format";
+import type { Pair } from "./model";
 
 const Graph = dynamic(() => import("./graph"), {
   ssr: false,
@@ -160,14 +161,17 @@ export function PairPanel({
   result,
   name,
   explore,
+  selection,
+  select,
 }: {
   result: Comparison;
   name: (r: CostRow) => string;
   explore: () => void;
+  selection?: Pair;
+  select: (pair: Pair) => void;
 }) {
   const choices = result.rows.filter((r) => r.terms.some((t) => t.kind === "rent"));
-  const [ref, setRef] = useState(choices[0]?.id ?? "");
-  const [target, setTarget] = useState(choices[1]?.id ?? "");
+  const [ref, target] = selection ?? [choices[0]?.id ?? "", choices[1]?.id ?? ""];
   const options = choices.map((r) => [r.id, name(r)] as const);
   const pair = compareRentals(result, ref, target);
   const a = choices.find((r) => r.id === ref),
@@ -239,32 +243,24 @@ export function PairPanel({
         <div className="pair-picks">
           <Select
             label="기준"
-            value={ref}
-            options={options}
-            onValue={(value) => {
-              if (value === target) setTarget(ref);
-              setRef(value);
-            }}
+            value={a ? ref : ""}
+            options={a ? options : [["", "제외됨 · 다시 선택"], ...options]}
+            onValue={(value) => select([value, value === target ? ref : target])}
           />
           <Button
             variant="outline"
             size="icon"
             aria-label="비교 방향 바꾸기"
-            onClick={() => {
-              setRef(target);
-              setTarget(ref);
-            }}
+            disabled={!a || !b}
+            onClick={() => select([target, ref])}
           >
             <ArrowLeftRight />
           </Button>
           <Select
             label="비교 대상"
-            value={target}
-            options={options}
-            onValue={(value) => {
-              if (value === ref) setRef(target);
-              setTarget(value);
-            }}
+            value={b ? target : ""}
+            options={b ? options : [["", "제외됨 · 다시 선택"], ...options]}
+            onValue={(value) => select([value === ref ? target : ref, value])}
           />
         </div>
       )}

@@ -13,8 +13,10 @@ import { Builder } from "./builder";
 import {
   type Change,
   type Snapshot,
+  copyName,
   deleteRoom,
   initialState,
+  manualSource,
   newRoom,
   reducer,
   roomLabel,
@@ -26,7 +28,6 @@ import {
 import { Header, Sources, Start } from "./start";
 import { Results } from "./results";
 import { type RoomDraft, RoomEditor } from "./room-editor";
-import { scenarios } from "@/domain/plans";
 import { checkPassScope } from "./pass-review";
 import { CandidateFilters, usePreferences } from "@/features/mobility/analysis";
 import { ScheduleContext } from "@/features/mobility/route-button";
@@ -128,6 +129,10 @@ export function HousingApp() {
       };
     }
   }, [w, filtered, state.screen]);
+  const chosen = view?.calculation?.alternatives.find(
+    (alternative) => alternative.selectedTerms.join("-") === state.scenario,
+  );
+  const comparison = chosen?.comparison ?? view?.calculation?.base;
   const position = useRef(0);
   const focusPlan = useRef("");
   const lastStep = useRef(state.screen);
@@ -212,8 +217,8 @@ export function HousingApp() {
     if (!copy) return setEditor({ room, focusFunding });
     const clone = structuredClone(room);
     clone.id = uniqueId("room");
-    clone.name = roomLabel(room, areas) + " 복사본";
-    clone.source = { kind: "manual" };
+    clone.name = copyName(room, w?.input.rent.choices ?? [], areas);
+    clone.source = manualSource(clone);
     setEditor({ room: clone, copy: true, focusFunding });
   }
   function add() {
@@ -349,7 +354,10 @@ export function HousingApp() {
             input={view.input}
             calculation={view.calculation}
             filtered={filtered}
-            key={JSON.stringify(scenarios(view.input))}
+            chosen={chosen}
+            setScenario={(key) => dispatch({ type: "scenario", key })}
+            pair={state.pairs[state.scenario]}
+            setPair={(pair) => dispatch({ type: "pair", pair })}
             loading={loading}
             edit={() => {
               setProblem("");
@@ -363,14 +371,20 @@ export function HousingApp() {
         {w && state.screen === "areas" && (
           <Explorer
             candidates={
-              view?.calculation && (
-                <CandidateFilters
-                  preferences={preferences}
-                  name={(row) => rowName(row, view.input, areas)}
-                  rows={view.calculation.base.rows.filter((row) =>
-                    row.terms.some((l) => l.kind === "rent"),
+              view?.calculation &&
+              comparison && (
+                <>
+                  {!!view.calculation.alternatives.length && (
+                    <small>
+                      {chosen ? chosen.selectedTerms.join("·") + "학기 선발" : "미선발"} 가정
+                    </small>
                   )}
-                />
+                  <CandidateFilters
+                    preferences={preferences}
+                    name={(row) => rowName(row, view.input, areas)}
+                    rows={comparison.rows.filter((row) => row.terms.some((l) => l.kind === "rent"))}
+                  />
+                </>
               )
             }
             filter={w.input.filter}

@@ -140,10 +140,7 @@ export function Explorer({
         </Fold>
         <p className="muted">{filterLabel(filter)} · 신규 계약</p>
         <Fold title="저장한 자취 후보의 편도시간·셔틀">
-          <small>
-            직접 지정한 출발지만 비교해요. 입사 대기 중인 경우 미선발 기준입니다. 과거 거래를 실제
-            집 위치로 가정하지 않아요.
-          </small>
+          <small>직접 지정한 출발지만 비교해요. 과거 거래를 실제 집 위치로 가정하지 않아요.</small>
           {candidates ?? (
             <small>등교일과 자취 후보를 저장하면 경로 조건으로 비교할 수 있어요.</small>
           )}

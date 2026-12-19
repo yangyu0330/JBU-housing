@@ -1,6 +1,7 @@
 import { demoInput, firstYm, rules } from "@/config";
 import { defaultFilter } from "@/domain/deals";
 import { addMonths, monthsFrom, plusDays } from "@/domain/calendar";
+import { scenarios } from "@/domain/plans";
 import type {
   Area,
   ComparisonInput,
@@ -10,6 +11,7 @@ import type {
   RentalChoice,
   ResolvedLeg,
   RouteInput,
+  Source,
   Stay,
 } from "@/domain/types";
 
@@ -21,6 +23,7 @@ export type Snapshot = {
 };
 export type Change = (recipe: (draft: Snapshot) => void) => void;
 export type Screen = "start" | "schedule" | "dorm" | "rooms" | "result" | "areas";
+export type Pair = [string, string];
 export type State = {
   screen: Screen;
   history: Screen[];
@@ -28,6 +31,8 @@ export type State = {
   draft: Snapshot | null;
   demo: boolean;
   changed: boolean;
+  scenario: string;
+  pairs: Partial<Record<string, Pair>>;
 };
 export const initialState: State = {
   screen: "start",
@@ -36,6 +41,8 @@ export const initialState: State = {
   draft: null,
   demo: false,
   changed: false,
+  scenario: "",
+  pairs: {},
 };
 export const yearMonths = monthsFrom(firstYm);
 export const emptyTrip = () => ({ dailyKrw: null, dailyMin: null });
@@ -212,6 +219,42 @@ export function newRoom(id: string): RentalChoice {
 }
 let nextId = 0;
 export const uniqueId = (prefix: string) => prefix + "/" + ++nextId;
+export function manualSource({ source, spans, rentKrw, depositKrw }: RentalChoice): Source {
+  if (source.kind === "manual") return source;
+  return { kind: "manual", reference: { source, spans, rentKrw, depositKrw } };
+}
+
+export function quoteNote(room: RentalChoice): string | null {
+  if (room.source.kind !== "manual" || !room.source.reference) return null;
+  const { source, spans, depositKrw, rentKrw } = room.source.reference;
+  const samePrice = depositKrw === room.depositKrw && rentKrw === room.rentKrw;
+  const periodsChanged = JSON.stringify(spans) !== JSON.stringify(room.spans);
+  const description = !samePrice
+    ? "가격을 직접 바꾼 가정"
+    : periodsChanged && spans.length
+      ? "같은 월세로 기간만 바꾼 가정"
+      : "과거 거래를 참고한 직접 견적";
+  const origin =
+    source.kind === "mode" ? source.months + "개월 대표 조합" : "거래 " + source.dealId;
+  return (
+    description +
+    "이에요. 이 조건으로 계약할 수 있는지 확인해 주세요. 참고한 자료 · " +
+    origin +
+    " · " +
+    source.snapshotId
+  );
+}
+
+export function copyName(room: RentalChoice, rooms: RentalChoice[], areas: Area[]) {
+  const names = new Set(rooms.map((r) => roomLabel(r, areas)));
+  const base = roomLabel(room, areas);
+  for (let i = 1; ; i++) {
+    const suffix = " 복사본" + (i > 1 ? " " + i : "");
+    const name = base.slice(0, 28 - suffix.length).trimEnd() + suffix;
+    if (!names.has(name)) return name;
+  }
+}
+
 export function roomLabel(room: RentalChoice | undefined, areas: Area[]) {
   return (
     room?.name?.trim() ||
@@ -237,12 +280,33 @@ export function rowName({ terms }: Pick<CostRow, "terms">, input: ComparisonInpu
 }
 
 type Action =
+  | { type: "scenario"; key: string }
+  | { type: "pair"; pair: Pair }
   | { type: "start"; demo: boolean }
   | { type: "go"; screen: Screen }
   | { type: "back" | "edit" | "cancel" | "reset" }
   | { type: "write" | "apply"; value: Snapshot };
+
+function commit(state: State, saved: Snapshot): State {
+  const pending = scenarios(selectedInput(saved));
+  const keep =
+    state.saved &&
+    JSON.stringify(scenarios(selectedInput(state.saved))) === JSON.stringify(pending);
+  return {
+    ...state,
+    saved,
+    changed: true,
+    scenario: keep ? state.scenario : "",
+    pairs: keep ? state.pairs : {},
+  };
+}
+
 export function reducer(state: State, action: Action): State {
   switch (action.type) {
+    case "scenario":
+      return { ...state, scenario: action.key };
+    case "pair":
+      return { ...state, pairs: { ...state.pairs, [state.scenario]: action.pair } };
     case "start":
       return action.demo
         ? {
@@ -265,17 +329,13 @@ export function reducer(state: State, action: Action): State {
     case "cancel":
       return { ...state, screen: "result", history: [], draft: null };
     case "write":
-      return state.draft
-        ? { ...state, draft: action.value }
-        : { ...state, saved: action.value, changed: true };
+      return state.draft ? { ...state, draft: action.value } : commit(state, action.value);
     case "apply":
       return {
-        ...state,
+        ...commit(state, action.value),
         screen: "result",
         history: [],
-        saved: action.value,
         draft: null,
-        changed: true,
       };
     case "reset":
       return initialState;

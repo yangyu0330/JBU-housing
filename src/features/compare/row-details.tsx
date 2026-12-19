@@ -12,7 +12,7 @@ import type {
   RentalChoice,
 } from "@/domain/types";
 import { dateLabel, duration, month, shortWon, won } from "@/lib/format";
-import { type Change, legLabel, roomLabel } from "./model";
+import { type Change, legLabel, quoteNote, roomLabel } from "./model";
 import { lineLabel } from "./results-format";
 import { RouteButton } from "@/features/mobility/route-button";
 import { FundingSummary } from "@/features/planning/funding-fields";
@@ -217,7 +217,8 @@ export function RowDetails({
             {room.notice && <NoticeSource room={room} />}
             {!room.notice && source.kind === "manual" && (
               <small>
-                직접 정한 가격과 기간이에요. 같은 조건으로 계약할 수 있는지 확인해 주세요.
+                {quoteNote(room) ??
+                  "직접 정한 가격과 기간이에요. 같은 조건으로 계약할 수 있는지 확인해 주세요."}
               </small>
             )}
             {source.kind !== "manual" && (

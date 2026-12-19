@@ -29,6 +29,7 @@ import {
   selectedInput,
   steps,
   usesHome,
+  quoteNote,
   roomLabel,
   usesHomeRoute,
 } from "./model";
@@ -374,6 +375,7 @@ function RoomsStep({ w, areas, change, add, explore, openRoom, removeRoom, showP
                       : "과거 거래 참고"}
                 </small>
               </div>
+              {quoteNote(room) && <small>{quoteNote(room)}</small>}
               <p>
                 {room.sharing && room.sharing.people + "인 공동 자취 · 방 전체 "}보증금{" "}
                 {shortWon(room.depositKrw)} · 월세 {shortWon(room.rentKrw)}

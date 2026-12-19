@@ -466,12 +466,35 @@ describe("추가 회귀", () => {
     input.common.push(input.common[0]);
     expect(() => run(input)).toThrow();
   });
+  it("C23·C28 · 두 방 중 한 곳의 방문비만 적으면 나머지 방을 확인하기 전까지 순위에서 뺀다", () => {
+    const { input, a, b } = example();
+    delete input.rent.visitsKrw;
+    input.plans.push({
+      id: "move",
+      terms: [
+        { kind: "rent", roomId: a.id },
+        { kind: "rent", roomId: b.id },
+      ],
+    });
+    const original = row(input, "move").annualKrw!;
+    a.visitsKrw = 15000;
+    expect(row(input, "move").annualKrw).toBeNull();
+    expect(row(input, "move").lines).toContainEqual(
+      expect.objectContaining({ item: "visits", roomId: b.id, krw: null }),
+    );
+    b.visitsKrw = "skip";
+    expect(row(input, "move").annualKrw).toBe(original + 15000);
+    b.visitsKrw = 20000;
+    expect(row(input, "move").annualKrw).toBe(original + 35000);
+  });
   it("자료 누락과 필터 이탈, 직접 계약 독립", () => {
     const { input, a } = example();
     a.source = { kind: "manual" };
-    expect(compare(input, rules, null).base.omitted).toEqual([{ id: gy, reason: "noData" }]);
+    expect(compare(input, rules, null).base.omitted).toEqual([
+      { id: gy, reason: "noData", roomId: "gy" },
+    ]);
     expect(compare(input, rules, { ...filtered, deals: [] }).base.omitted).toEqual([
-      { id: gy, reason: "outOfFilter" },
+      { id: gy, reason: "outOfFilter", roomId: "gy" },
     ]);
     expect(compareRentals(compare(input, rules, null).base, gy, front)).toBeNull();
   });

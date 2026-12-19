@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   Award,
   BookOpen,
@@ -19,14 +18,14 @@ import { Button, Toggle } from "@/components/ui/button";
 import { Select } from "@/components/ui/fields";
 import { terms } from "@/domain/calendar";
 import { sum } from "@/domain/amounts";
-import { scenarios } from "@/domain/plans";
+import { resolvePlan } from "@/domain/plans";
 import type { Area, ComparisonInput, CostRow, DormTerm, Filtered, Result } from "@/domain/types";
 import { cn, dayRange, duration, particle, shortWon, spokenWon, won } from "@/lib/format";
-import { type Change, roomLabel, rowName, allStays, hasHomeRoute } from "./model";
+import { type Change, type Pair, roomLabel, rowName, allStays, hasHomeRoute } from "./model";
 import { Weekdays } from "./schedule";
 import { GraphPanel, PairPanel, TermPanel } from "./analysis-panels";
 import { type RoomActions, RowDetails } from "./row-details";
-import { lineLabel, missing, omittedText, planLabel, primaryRoom, summary } from "./results-format";
+import { lineLabel, missing, omittedText, summary } from "./results-format";
 import { Shuttle } from "./campus";
 import { Analysis, type Preferences } from "@/features/mobility/analysis";
 import { RouteButton, type Target } from "@/features/mobility/route-button";
@@ -47,6 +46,10 @@ type Props = Actions & {
   input: ComparisonInput;
   areas: Area[];
   calculation: Result;
+  chosen?: Result["alternatives"][number];
+  setScenario: (key: string) => void;
+  pair?: Pair;
+  setPair: (pair: Pair) => void;
   filtered: Filtered | null;
   loading: boolean;
   error: string;
@@ -184,6 +187,10 @@ export function Results({
   input,
   areas,
   calculation,
+  chosen,
+  setScenario,
+  pair,
+  setPair,
   planning,
   preferences,
   filtered,
@@ -192,13 +199,12 @@ export function Results({
   ...actions
 }: Props) {
   const { days, base, alternatives, common } = calculation;
-  const [scenario, setScenario] = useState("");
-  const result =
-    alternatives.find((x) => x.selectedTerms.join("-") === scenario)?.comparison ?? base;
+  const scenario = chosen?.selectedTerms.join("-") ?? "";
+  const result = chosen?.comparison ?? base;
   const { rows, cheapestIds, fastestIds, dormGraph } = result;
   const { lead, highlight, gap } = summary(result, input, areas);
   const name = (row: CostRow) => rowName(row, input, areas);
-  const pending = scenarios(input);
+  const pending = alternatives.map((a) => a.selectedTerms);
   const { schedule } = input;
   const awards = input.dorm?.terms.filter(
     (term, i) => term.scholarship && rows.some((r) => r.terms[i].kind === "dorm"),
@@ -211,24 +217,13 @@ export function Results({
           ? "모두 선발"
           : terms[0] + "학기만 선발"
       : pending[0]?.[0] + "학기 " + (terms.length ? "선발" : "미선발");
-  const rentalIds = rows
-    .filter((r) => r.terms.some((t) => t.kind === "rent"))
-    .map((r) => r.id)
-    .sort()
-    .join(",");
   const differingCosts = Array.from(
     new Set(
       rows
         .flatMap((r) => r.lines.map((l) => l.item))
         .filter((l) => l.startsWith("extra/") || l === "visits" || l === "dormVisits"),
     ),
-  ).filter((key) =>
-    rows.some((r) => {
-      if (key === "visits" && !r.terms.some((t) => t.kind === "rent")) return false;
-      if (key === "dormVisits" && !r.terms.some((t) => t.kind === "dorm")) return false;
-      return !r.lines.some((l) => l.item === key);
-    }),
-  );
+  ).filter((key) => rows.some((r) => !r.lines.some((l) => l.item === key)));
   const waiting = result.omitted.some((o) => o.reason === "noData");
   const partial = waiting || rows.some((row) => row.annualKrw === null);
   const showGraphFallback =
@@ -293,12 +288,28 @@ export function Results({
             {[{ selectedTerms: [], comparison: base }, ...alternatives].map(
               ({ selectedTerms, comparison }) => {
                 const id = selectedTerms.join("-");
-                const plan = input.plans.find((p) => p.terms.some((l) => l.kind === "dorm"));
-                const estimate = comparison.rows.find((r) => r.id === plan?.id);
+                const plans = input.plans.filter((p) =>
+                  p.terms.some(
+                    (l, i) => l.kind === "dorm" && input.dorm?.terms[i].status === "pending",
+                  ),
+                );
                 return (
                   <Toggle key={id} pressed={scenario === id} onClick={() => setScenario(id)}>
                     <span>{choiceLabel(selectedTerms)}</span>
-                    <strong>{estimate ? shortWon(estimate.annualKrw) : "비교 제외"}</strong>
+                    {plans.map((plan) => {
+                      const equivalent = comparison.omitted.find(
+                        (o) => o.id === plan.id,
+                      )?.equivalentId;
+                      const estimate = comparison.rows.find(
+                        (r) => r.id === (equivalent ?? plan.id),
+                      );
+                      return (
+                        <strong key={plan.id}>
+                          {plans.length > 1 && rowName(plan, input, areas) + " · "}
+                          {estimate ? shortWon(estimate.annualKrw) : "비교 제외"}
+                        </strong>
+                      );
+                    })}
                   </Toggle>
                 );
               },
@@ -389,13 +400,19 @@ export function Results({
                 </details>
               );
             })}
-            {result.omitted.map(({ id, reason }) => {
+            {result.omitted.map(({ id, reason, roomId }) => {
               const p = input.plans.find((plan) => plan.id === id)!;
-              const room = primaryRoom(p, input);
+              const room = input.rent.choices.find((r) => r.id === roomId);
+              const terms = resolvePlan(input, p, chosen?.selectedTerms ?? []);
+              const label =
+                reason === "pending" || reason === "dormExcluded"
+                  ? rowName(p, input, areas)
+                  : rowName({ terms }, input, areas);
               return (
                 <div key={id} className="omitted" data-plan={id}>
                   <span>
-                    {planLabel(p, input, areas)} ·{" "}
+                    {label} ·{" "}
+                    {room && label !== roomLabel(room, areas) && roomLabel(room, areas) + " "}
                     {loading && reason === "noData" ? "자료 확인 중" : omittedText[reason]}
                   </span>
                   <div className="flex flex-wrap">
@@ -485,7 +502,13 @@ export function Results({
           {showGraphFallback && <TermPanel rows={rows} name={name} />}
         </div>
         <div className="pair-wrap">
-          <PairPanel key={rentalIds} result={result} name={name} explore={actions.explore} />
+          <PairPanel
+            result={result}
+            name={name}
+            explore={actions.explore}
+            selection={pair}
+            select={setPair}
+          />
         </div>
       </div>
       <div className="footer-actions">

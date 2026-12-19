@@ -129,11 +129,7 @@ function cost(
     else
       for (const room of rooms) {
         // Per-room costs in a move must be confirmed for every room before ranking.
-        const value =
-          room.visitsKrw === undefined && input.rent.visitsKrw !== undefined
-            ? null
-            : room.visitsKrw;
-        optional("visits", value, room.id);
+        optional("visits", room.visitsKrw ?? null, room.id);
       }
   }
   let currentDeposit = 0;
@@ -221,7 +217,7 @@ function scenario(
   const omitted: Omission[] = [];
   const rows: CostRow[] = [];
   const ledgers: Comparison["ledgers"] = {};
-  const seen = new Set<string>();
+  const seen = new Map<string, string>();
   const daily = new Map<string, number | null>();
   for (const plan of input.plans) {
     const legs = resolvePlan(input, plan, selected);
@@ -238,17 +234,19 @@ function scenario(
     const ids = new Set(legs.flatMap((l) => (l.kind === "rent" ? [l.roomId] : [])));
     const rooms = input.rent.choices.filter((r) => ids.has(r.id));
     if (ids.size !== rooms.length) throw new Error("계획에 사용할 방을 선택해 주세요.");
-    const reason = rooms.map((r) => sourceIssue(r, filtered)).find(Boolean);
-    if (reason) {
-      omitted.push({ id: plan.id, reason });
+    const issue = rooms
+      .map((r) => ({ roomId: r.id, reason: sourceIssue(r, filtered) }))
+      .find((r) => r.reason);
+    if (issue?.reason) {
+      omitted.push({ id: plan.id, reason: issue.reason, roomId: issue.roomId });
       continue;
     }
     const key = JSON.stringify([legs, plan.passMonths ?? {}, plan.extras ?? []]);
     if (seen.has(key)) {
-      omitted.push({ id: plan.id, reason: "duplicate" });
+      omitted.push({ id: plan.id, reason: "duplicate", equivalentId: seen.get(key) });
       continue;
     }
-    seen.add(key);
+    seen.set(key, plan.id);
     const result = cost(input, plan, legs, rooms, calendar, rules);
     rows.push(result.row);
     ledgers[plan.id] = result.ledgers;

@@ -1,14 +1,5 @@
-import type {
-  Area,
-  Comparison,
-  ComparisonInput,
-  CostRow,
-  Line,
-  Omission,
-  Plan,
-  RentalChoice,
-} from "@/domain/types";
-import { roomLabel, rowName } from "./model";
+import type { Area, Comparison, ComparisonInput, CostRow, Line, Omission } from "@/domain/types";
+import { rowName } from "./model";
 import { particle, shortWon, spokenWon } from "@/lib/format";
 
 export const omittedText: Record<Omission["reason"], string> = {
@@ -50,19 +41,6 @@ export function missing(lines: Line[]) {
   if (issue === "unknown") return "대안 미정";
   if (issue?.startsWith("pass/")) return "정기권 확인";
   return "비용 확인";
-}
-export function primaryRoom(
-  plan: Plan | CostRow,
-  input: ComparisonInput,
-): RentalChoice | undefined {
-  const first = plan.terms.find((t) => t.kind === "rent");
-  return first?.kind === "rent" ? input.rent.choices.find((r) => r.id === first.roomId) : undefined;
-}
-export function planLabel(plan: Plan, input: ComparisonInput, areas: Area[]) {
-  if (plan.id === "home") return "본가 통학";
-  if (plan.id === "dorm") return "수경재";
-  const room = primaryRoom(plan, input);
-  return room ? roomLabel(room, areas) : "학기별 계획";
 }
 export function summary(result: Comparison, input: ComparisonInput, areas: Area[]) {
   const name = (r: CostRow) => rowName(r, input, areas);
