@@ -267,6 +267,9 @@ export function Billing({
       </h3>
       <p>
         전체 계약 {charges.length}개 청구월 · 마지막 회차 {last.periods[0].start} 시작
+        {room.sharing && (
+          <strong className="block">이 표의 금액은 분담 전 방 전체 기준이에요.</strong>
+        )}
       </p>
       {!!todo.length && (
         <div className="warn">

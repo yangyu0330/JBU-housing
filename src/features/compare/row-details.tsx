@@ -15,6 +15,8 @@ import { dateLabel, duration, month, shortWon, won } from "@/lib/format";
 import { type Change, legLabel, roomLabel } from "./model";
 import { lineLabel } from "./results-format";
 import { RouteButton } from "@/features/mobility/route-button";
+import { FundingSummary } from "@/features/planning/funding-fields";
+import { myPart } from "@/domain/funding";
 
 export type RoomActions = {
   openRoom: (room: RentalChoice, copy?: boolean) => void;
@@ -127,6 +129,16 @@ export function RowDetails({
             입주 잔액 {won(entry.dueKrw)}
             {entry.depositKrw > 0 && " · 반환 예정 보증금 " + won(entry.depositKrw)}
           </p>
+          {entry.funding && (
+            <>
+              <FundingSummary funding={entry.funding} />
+              {!!entry.funding.loanKrw && (
+                <small>
+                  입주 잔액은 대출을 뺀 금액이고, 반환 예정 보증금에는 상환할 원금이 포함돼요.
+                </small>
+              )}
+            </>
+          )}
         </div>
       ))}
       {homeOnly && input.home && (
@@ -229,9 +241,18 @@ export function RowDetails({
               </small>
             )}
             <p>
-              보증금 {shortWon(room.depositKrw)} · 월세 {shortWon(room.rentKrw)} · 관리비·공과금{" "}
-              {shortWon(bills)}
+              {room.sharing && "방 전체 · "}보증금 {shortWon(room.depositKrw)} · 월세{" "}
+              {shortWon(room.rentKrw)} · 관리비·공과금 {shortWon(bills)}
             </p>
+            {room.sharing && (
+              <p className="note">
+                {room.sharing.people}인 공동 자취 · {room.sharing.bps ? "항목별 분담" : "균등 분담"}
+                <br />내 월세 {won(myPart(room.rentKrw, room.sharing, "rent"))} · 관리비{" "}
+                {won(myPart(bills, room.sharing, "bills"))}
+                <br />
+                납부 내역과 월세 상한은 내 몫 기준이에요.
+              </p>
+            )}
             {!room.journey && (
               <div className="fields">
                 <Numeric

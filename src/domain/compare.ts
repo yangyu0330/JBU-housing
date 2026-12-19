@@ -1,7 +1,8 @@
 import { nonnegative, sum } from "./amounts";
 import { type Attendance, attendance, terms } from "./calendar";
 import { sourceIssue } from "./deals";
-import { buildLeaseLedger, entryDue } from "./lease";
+import { buildLeaseLedger } from "./lease";
+import { cashNeeded, interestSchedule } from "./funding";
 import { costBook, type CostBook } from "./cost-book";
 import { dormCharges, resolvePlan, scenarios } from "./plans";
 import { buildDormGraph, rentCap, winners } from "./ranking";
@@ -146,9 +147,19 @@ function cost(
         )
       : 0;
     const start = ledgers[room.id]?.allCharges[0].periods[0].start ?? "";
-    const dueKrw = entryDue(room, ledgers[room.id], moving);
-    if (!isNew) currentDeposit += room.depositKrw;
-    entries.push({ placeId: room.id, start, dueKrw, depositKrw: room.depositKrw });
+    const { depositKrw, dueKrw, funding } = cashNeeded(room, ledgers[room.id], moving);
+    if (!isNew) currentDeposit += depositKrw;
+    if (funding && room.financing?.loan) {
+      const payments = interestSchedule(funding, room.financing.loan.rateBps);
+      const line = { item: "interest", roomId: room.id };
+      if (payments) {
+        book.split(
+          line,
+          payments.map(({ ym, krw }) => ({ term: book.termOf(ym), krw })),
+        );
+      } else book.post({ ...line, krw: funding.interestKrw });
+    }
+    entries.push({ placeId: room.id, start, dueKrw, depositKrw, ...(funding ? { funding } : {}) });
   }
   const active = (id: string) => trips.rows.filter((r) => r.routeId === id);
   function addExtras(extras: Plan["extras"], id: string, usedTerms: TermNo[]) {

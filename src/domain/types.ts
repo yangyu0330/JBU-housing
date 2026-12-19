@@ -109,10 +109,30 @@ export type MonthEdit = {
   rent?: Charge;
   bills?: Charge;
 };
+// Lease prices are always for the whole room, including edited charges.
+export type Share = {
+  people: number;
+  bps?: { deposit: number; rent: number; bills: number };
+};
+export type Financing = {
+  loan?: { principalKrw: number | null; rateBps: number | null };
+  equityRateBps?: number | null;
+  months?: string[];
+};
+export type Funding = {
+  months: string[] | null;
+  loanKrw: number | null;
+  equityKrw: number | null;
+  interestKrw: number | null;
+  opportunityKrw?: number | null;
+};
 export type RentalChoice = Pair &
   RouteInput & {
     id: string;
     name?: string;
+    sharing?: Share;
+    financing?: Financing;
+    notice?: { id: string; option?: string };
     areaCode: string | null;
     source: Source;
     entry: "new" | "existing";
@@ -174,7 +194,13 @@ export type Line = {
   unitKrw?: number | null;
   frequency?: Extra["frequency"];
 };
-export type Entry = { placeId: string; start: string; dueKrw: number | null; depositKrw: number };
+export type Entry = {
+  placeId: string;
+  start: string;
+  dueKrw: number | null;
+  depositKrw: number;
+  funding?: Funding;
+};
 export type ResolvedLeg = Stay | { kind: "dorm" };
 export type CostRow = {
   id: string;

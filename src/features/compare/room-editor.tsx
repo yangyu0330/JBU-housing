@@ -6,7 +6,9 @@ import { CheckField, Fold, Numeric, Select, reveal, validate } from "@/component
 import { firstYm, rules } from "@/config";
 import { sum } from "@/domain/amounts";
 import { attendance } from "@/domain/calendar";
-import { buildLeaseLedger, chargePeriods, entryDue, refreshEdits } from "@/domain/lease";
+import { buildLeaseLedger, chargePeriods, refreshEdits } from "@/domain/lease";
+import { cashNeeded, myDeposit } from "@/domain/funding";
+import { FundingFields } from "@/features/planning/funding-fields";
 import { checkRoute } from "@/domain/travel";
 import type { Area, LeaseSpan, RentalChoice, RouteInput } from "@/domain/types";
 import { won } from "@/lib/format";
@@ -94,16 +96,20 @@ export function RoomEditor({
   const common = input.rent;
   const moving = room.movingKrw === undefined ? common.movingKrw : room.movingKrw;
   let ledger = null,
+    wholeLedger = null,
     problem = "",
-    due: number | null = null,
+    entry: ReturnType<typeof cashNeeded> | undefined,
     paidError = "";
   try {
     ledger = buildLeaseLedger(room, firstYm, assigned, common.monthlyBillsKrw);
+    wholeLedger = room.sharing
+      ? buildLeaseLedger({ ...room, sharing: undefined }, firstYm, assigned, common.monthlyBillsKrw)
+      : ledger;
   } catch (e) {
     problem = (e as Error).message;
   }
   try {
-    due = entryDue(room, ledger, moving === undefined || moving === "skip" ? 0 : moving);
+    entry = cashNeeded(room, ledger, moving === undefined || moving === "skip" ? 0 : moving);
   } catch (e) {
     paidError = (e as Error).message;
   }
@@ -140,6 +146,11 @@ export function RoomEditor({
       after.edits = refreshEdits({ ...prior.current, edits: room.edits }, after);
       const oldMonths = chargePeriods(prior.current.spans);
       const newMonths = chargePeriods(next);
+      if (
+        room.financing?.months &&
+        JSON.stringify([...oldMonths]) !== JSON.stringify([...newMonths])
+      )
+        after.financing = { ...room.financing, months: [] };
       after.extras = room.extras?.map((item) =>
         item.frequency === "month" &&
         item.months?.some((ym) => oldMonths.has(ym) !== newMonths.has(ym))
@@ -296,7 +307,17 @@ export function RoomEditor({
           />
         </section>
         <Spans spans={room.spans} problem={problem} update={spans} />
-        {ledger && <Billing ledger={ledger} room={room} update={(edits) => patch({ edits })} />}
+        <FundingFields
+          room={room}
+          ledger={ledger}
+          patch={patch}
+          funding={entry?.funding}
+          error={room.financing ? paidError : ""}
+          priced={price.depositKrw !== null && price.rentKrw !== null}
+        />
+        {wholeLedger && (
+          <Billing ledger={wholeLedger} room={room} update={(edits) => patch({ edits })} />
+        )}
         <section className="stack">
           <h3>
             <Route />
@@ -397,14 +418,14 @@ export function RoomEditor({
               value={room.paidAtEntryKrw ?? 0}
               onValue={(v) => patch({ paidAtEntryKrw: v ?? 0 })}
               placeholder="0"
-              hint="보증금과 최초 회차 월세·관리비, 이사비 중 납부한 금액이에요."
+              hint="내 보증금과 최초 회차 월세·관리비, 이사비 중 이미 낸 내 돈이에요. 대출 원금은 제외하세요."
             />
           ) : (
             <p className="muted">
               거주 중인 방은 새 입주 자금이 없어요. 반환 예정 보증금만 남겨요.
             </p>
           )}
-          {paidError && (
+          {paidError && !room.financing && (
             <p role="alert" className="error" tabIndex={-1} data-invalid="true">
               {paidError}
             </p>
@@ -412,9 +433,16 @@ export function RoomEditor({
           <div className="note">
             입주 잔액{" "}
             <strong>
-              {price.depositKrw === null || price.rentKrw === null ? "미정" : won(due)}
+              {price.depositKrw === null || price.rentKrw === null
+                ? "미정"
+                : won(entry?.dueKrw ?? null)}
             </strong>{" "}
-            · 반환 예정 {won(price.depositKrw)}
+            · 반환 예정 {won(price.depositKrw === null ? null : myDeposit(room))}
+            {room.financing?.loan && (
+              <small className="block">
+                입주 잔액은 대출을 제외한 내 돈이에요. 반환 예정액에는 상환할 원금이 포함돼요.
+              </small>
+            )}
           </div>
           {needsLink && (
             <CheckField checked={relink} onCheck={setRelink}>

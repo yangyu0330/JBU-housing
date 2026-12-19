@@ -30,6 +30,8 @@ import { lineLabel, missing, omittedText, planLabel, primaryRoom, summary } from
 import { Shuttle } from "./campus";
 import { Analysis, type Preferences } from "@/features/mobility/analysis";
 import { RouteButton, type Target } from "@/features/mobility/route-button";
+import { PlanningTools } from "@/features/planning/tools";
+import type { Planning } from "@/features/planning/state";
 
 type Actions = RoomActions & {
   edit: () => void;
@@ -39,6 +41,7 @@ type Actions = RoomActions & {
   info: () => void;
 };
 type Props = Actions & {
+  planning: Planning;
   preferences: Preferences;
   input: ComparisonInput;
   areas: Area[];
@@ -180,6 +183,7 @@ export function Results({
   input,
   areas,
   calculation,
+  planning,
   preferences,
   filtered,
   loading,
@@ -332,6 +336,11 @@ export function Results({
                       <RowBadge row={row} />
                       <span>
                         <strong>{name(row)}</strong>
+                        {row.terms.some(
+                          (leg) =>
+                            leg.kind === "rent" &&
+                            input.rent.choices.some((r) => r.id === leg.roomId && r.sharing),
+                        ) && <small>공동 자취 · 내 몫</small>}
                         {!!row.mobility?.estimatedRides && (
                           <small>예상 셔틀 {row.mobility.estimatedRides}회</small>
                         )}
@@ -447,6 +456,7 @@ export function Results({
               ))}
             </section>
           )}
+          <PlanningTools planning={planning} input={input} result={result} name={name} />
           {rows.length > 0 && (
             <Analysis
               rows={rows}

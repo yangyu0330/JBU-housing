@@ -1,0 +1,94 @@
+.plan-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 238px), 1fr));
+  gap: 10px;
+}
+.plan-tool {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  text-align: left;
+  padding: 14px;
+}
+.plan-tool:hover,
+.plan-tool:focus-visible {
+  border-color: var(--teal);
+  background: #f9fdfc;
+}
+.plan-tool i {
+  display: grid;
+  place-items: center;
+  color: var(--deep);
+  background: var(--mint);
+  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+.plan-tool:nth-child(2) i {
+  background: #edf3ff;
+  color: #3267ab;
+}
+.plan-tool small {
+  display: block;
+  margin-top: 1px;
+  font-size: 13px;
+}
+.plan-tool > svg {
+  margin-left: auto;
+  color: var(--muted);
+  width: 16px;
+}
+.plan-highlight {
+  background: var(--mint);
+  color: var(--deep);
+  padding: 18px;
+  border-radius: 16px;
+  display: grid;
+  gap: 3px;
+}
+.plan-highlight strong {
+  font-size: clamp(20px, 5vw, 25px);
+  letter-spacing: -0.03em;
+}
+.plan-highlight span {
+  font-size: 14px;
+  font-weight: 590;
+}
+.projection-table {
+  width: 100%;
+  table-layout: fixed;
+  font-size: 15px;
+}
+.projection-table :is(th, td) {
+  text-align: right;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.projection-table th:first-child {
+  text-align: left;
+  width: 20%;
+}
+.projection-table thead {
+  color: var(--muted);
+}
+.projection-table tbody tr:last-child {
+  color: var(--deep);
+  font-weight: 740;
+}
+@media (max-width: 400px) {
+  .plan-highlight {
+    padding: 14px;
+  }
+  .projection-table {
+    font-size: 13px;
+  }
+  .projection-table :is(th, td) {
+    padding: 8px 1px;
+  }
+  .plan-tool {
+    padding: 11px;
+  }
+}

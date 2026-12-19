@@ -30,6 +30,7 @@ import { scenarios } from "@/domain/plans";
 import { checkPassScope } from "./pass-review";
 import { CandidateFilters, usePreferences } from "@/features/mobility/analysis";
 import { ScheduleContext } from "@/features/mobility/route-button";
+import { usePlanning } from "@/features/planning/state";
 
 type Download =
   { status: "loading" | "error" | "version"; data: null } | { status: "ready"; data: RentalData };
@@ -101,6 +102,7 @@ type Confirm = { title: string; description: string; action: string; run: () => 
 export function HousingApp() {
   const [state, dispatch] = useReducer(reducer, initialState);
   const preferences = usePreferences();
+  const planning = usePlanning();
   const [confirm, setConfirm] = useState<Confirm>();
   const [info, setInfo] = useState(false);
   const [editor, setEditor] = useState<RoomDraft>();
@@ -186,6 +188,7 @@ export function HousingApp() {
         setRoomProblem("");
         setNotice("");
         preferences.reset();
+        planning.reset();
         dispatch({ type: "reset" });
         if (status === "loading") retry();
       },
@@ -330,6 +333,7 @@ export function HousingApp() {
         )}
         {state.screen === "result" && view?.calculation && (
           <Results
+            planning={planning}
             preferences={preferences}
             {...actions}
             input={view.input}

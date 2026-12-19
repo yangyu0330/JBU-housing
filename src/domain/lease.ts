@@ -1,5 +1,6 @@
 import { addMonths, monthsFrom, plusDays } from "./calendar";
-import { nonnegative, sum } from "./amounts";
+import { sum } from "./amounts";
+import { cashNeeded, myPart } from "./funding";
 import type { Charge, LeaseLedger, LeaseSpan, MonthBill, MonthEdit, RentalChoice } from "./types";
 
 type Period = LeaseSpan & { full: boolean };
@@ -110,8 +111,8 @@ export function buildLeaseLedger(
       coverage: full ? "full" : "partial",
       periods: parts.map(({ start, end }) => ({ start, end })),
       ...(reconfirm.length ? { reconfirm } : {}),
-      rentKrw: nonnegative(rent === "standard" ? room.rentKrw : rent),
-      billsKrw: nonnegative(maintenance === "standard" ? bills : maintenance),
+      rentKrw: myPart(rent === "standard" ? room.rentKrw : rent, room.sharing, "rent"),
+      billsKrw: myPart(maintenance === "standard" ? bills : maintenance, room.sharing, "bills"),
       usesStandardRent: rent === "standard",
     });
   }
@@ -135,7 +136,7 @@ export function buildLeaseLedger(
     months,
     allCharges,
     standardRentMonths: months.filter((m) => m.usesStandardRent).length,
-    standardRentKrw: room.rentKrw,
+    standardRentKrw: myPart(room.rentKrw, room.sharing, "rent"),
     remainingRentKrw: sum(future.map((m) => m.rentKrw)),
     remainingBillsKrw: sum(future.map((m) => m.billsKrw)),
     uncoveredDates: schoolDates.filter((d) => !room.spans.some((s) => s.start <= d && d <= s.end)),
@@ -143,16 +144,5 @@ export function buildLeaseLedger(
 }
 
 export function entryDue(room: RentalChoice, ledger: LeaseLedger | null, moving: number | null) {
-  if (room.entry === "existing") return 0;
-  if (!ledger) return null;
-  const first = ledger.allCharges[0];
-  const due = sum([
-    nonnegative(room.depositKrw),
-    first.rentKrw,
-    first.billsKrw,
-    moving,
-    -Number(nonnegative(room.paidAtEntryKrw ?? 0)),
-  ]);
-  if (due !== null && due < 0) throw new Error("이미 낸 입주 금액이 입주 자금보다 커요.");
-  return due;
+  return cashNeeded(room, ledger, moving).dueKrw;
 }

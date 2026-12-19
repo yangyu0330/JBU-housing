@@ -23,6 +23,7 @@ const lineNames: Record<string, string> = {
   rent: "월세",
   bills: "관리비·공과금",
   moving: "이사·중개비",
+  interest: "보증금 대출이자",
   visits: "자취 본가 방문비",
   travel: "등하교 교통비",
   dormVisits: "수경재 본가 방문비",
@@ -45,6 +46,7 @@ export function missing(lines: Line[]) {
   if (issue === "visits" || issue === "dormVisits") return "귀가비 미정";
   if (issue === "bills") return "관리비 미정";
   if (issue === "rent") return "월세 미정";
+  if (issue === "interest") return "대출이자 미정";
   if (issue === "unknown") return "대안 미정";
   if (issue?.startsWith("pass/")) return "정기권 확인";
   return "비용 확인";

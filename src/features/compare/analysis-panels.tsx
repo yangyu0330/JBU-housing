@@ -200,7 +200,7 @@ export function PairPanel({
         </strong>
         {premium !== null && (
           <p>
-            {name(a)} 월세를 기준으로 {particle(name(b), "은", "는")}{" "}
+            {name(a)}의 본인 부담 월세를 기준으로 {particle(name(b), "은", "는")}{" "}
             {premium === 0
               ? "같은 월세일 때 비용이 같아요."
               : premium > 0

@@ -55,10 +55,20 @@ export function Numeric({
   const id = useId();
   const [editing, setEditing] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
-  const unitText = { won: "원", man: "만 원", min: "분", sqm: "㎡", count: "회", months: "개월" }[
-    unit
-  ];
-  const shown = value == null ? "" : String(unit === "man" ? value / 10000 : value);
+  const unitText = {
+    won: "원",
+    man: "만 원",
+    min: "분",
+    sqm: "㎡",
+    count: "회",
+    months: "개월",
+    percent: "%",
+    hours: "시간",
+    weeks: "주",
+    people: "명",
+  }[unit];
+  const scale = unit === "man" ? 10000 : unit === "percent" || unit === "hours" ? 100 : 1;
+  const shown = value == null ? "" : String(value / scale);
   return (
     <label className={cn("field", className)}>
       <span>
@@ -67,7 +77,7 @@ export function Numeric({
       </span>
       <span className="input-wrap">
         <input
-          inputMode={unit === "man" || unit === "sqm" ? "decimal" : "numeric"}
+          inputMode={scale > 1 || unit === "sqm" ? "decimal" : "numeric"}
           autoComplete="off"
           disabled={disabled}
           aria-label={ariaLabel ?? label}
