@@ -35,6 +35,75 @@
   background: #fff2d7;
   color: #935502;
 }
+.plan-tool:nth-child(4) i {
+  background: #f1edff;
+  color: #6752a2;
+}
+.timing-months {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.timing-months .inset {
+  padding: 12px;
+}
+.index-series > div {
+  display: grid;
+  grid-template-columns: auto minmax(30px, 1fr) 72px;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+  font-size: 15px;
+}
+.index-series small {
+  font-variant-numeric: tabular-nums;
+  display: block;
+}
+.index-series strong {
+  text-align: right;
+}
+.index-series i {
+  display: block;
+  position: relative;
+  background: var(--soft);
+  height: 12px;
+  border-radius: 5px;
+}
+.index-series i:before {
+  content: "";
+  height: 18px;
+  width: 1px;
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  background: #8596a1;
+}
+.index-series b {
+  display: block;
+  position: absolute;
+  height: 100%;
+}
+.index-series .rise {
+  left: 50%;
+  background: #007669;
+  border-radius: 0 3px 3px 0;
+}
+.index-series .fall {
+  right: 50%;
+  background: #7661ad;
+  border-radius: 3px 0 0 3px;
+}
+@media (max-width: 400px) {
+  .index-series > div {
+    font-size: 13px;
+    gap: 7px;
+    grid-template-columns: auto minmax(24px, 1fr) 58px;
+  }
+  .timing-months .inset {
+    font-size: 14px;
+  }
+}
 .notice-option h3 {
   font-size: 18px;
 }

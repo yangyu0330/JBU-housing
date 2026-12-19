@@ -4,13 +4,15 @@ import {
   CalendarDays,
   ChevronRight,
   Building2,
+  ChartNoAxesCombined,
   type LucideIcon,
 } from "lucide-react";
 import { Modal } from "@/components/ui/dialog";
-import type { Comparison, ComparisonInput, CostRow } from "@/domain/types";
+import type { Area, Comparison, ComparisonInput, CostRow, Filtered } from "@/domain/types";
 import { type Planning } from "./state";
 import { YearsPanel } from "./years-panel";
 import { WorkPanel } from "./work-panel";
+import { TimingPanel } from "./timing-panel";
 
 function Tool({
   icon: Icon,
@@ -48,9 +50,19 @@ type Props = {
   name: (row: CostRow) => string;
   planning: Planning;
   showPublic: () => void;
+  areas: Area[];
+  filtered: Filtered | null;
 };
-export function PlanningTools({ input, result, name, planning, showPublic }: Props) {
-  const [panel, open] = useState<"work" | "years">();
+export function PlanningTools({
+  input,
+  result,
+  name,
+  planning,
+  showPublic,
+  areas,
+  filtered,
+}: Props) {
+  const [panel, open] = useState<"work" | "years" | "timing">();
   const close = () => open(undefined);
   const { rows } = result;
   return (
@@ -81,7 +93,18 @@ export function PlanningTools({ input, result, name, planning, showPublic }: Pro
           note="고양·양주 LH 임대조건"
           open={showPublic}
         />
+        <Tool
+          icon={ChartNoAxesCombined}
+          title="계약 시기 분석"
+          note="5년 월세지수와 내 조건"
+          open={() => open("timing")}
+        />
       </div>
+      {panel === "timing" && (
+        <Modal title="계약 시기 분석" onClose={close} wide>
+          <TimingPanel areas={areas} filtered={filtered} />
+        </Modal>
+      )}
       {panel === "work" && planning.work && (
         <Modal title="아르바이트 계산" onClose={close}>
           <WorkPanel name={name} rows={rows} work={planning.work} update={planning.setWork} />

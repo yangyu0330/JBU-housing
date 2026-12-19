@@ -458,6 +458,8 @@ export function Results({
             </section>
           )}
           <PlanningTools
+            areas={areas}
+            filtered={filtered}
             planning={planning}
             input={input}
             result={result}
