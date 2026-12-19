@@ -199,6 +199,8 @@ export function PairPanel({
       savedMin,
       krwPerSavedHour: rate,
     } = pair;
+    const referenceRent = Object.values(result.ledgers[a.id])[0]?.standardRentKrw;
+    const negativeCap = premium !== null && referenceRent !== undefined && premium < -referenceRent;
     return (
       <div className="pair-result stack" aria-live="polite">
         <strong>
@@ -211,15 +213,21 @@ export function PairPanel({
                 spokenWon(Math.abs(delta)) +
                 (delta > 0 ? " 더 들어요." : " 저렴해요.")}
         </strong>
-        {premium !== null && (
+        {negativeCap ? (
           <p>
-            {name(a)}의 본인 부담 월세를 기준으로 {particle(name(b), "은", "는")}{" "}
-            {premium === 0
-              ? "같은 월세일 때 비용이 같아요."
-              : premium > 0
-                ? "월 " + spokenWon(premium) + "까지 더 낼 수 있어요."
-                : "월 " + spokenWon(-premium) + " 이상 낮아야 해요."}
+            {particle(name(b), "은", "는")} 월세가 0원이어도 {name(a)}보다 더 비싸요.
           </p>
+        ) : (
+          premium !== null && (
+            <p>
+              {name(a)}의 본인 부담 월세를 기준으로 {particle(name(b), "은", "는")}{" "}
+              {premium === 0
+                ? "같은 월세일 때 비용이 같아요."
+                : premium > 0
+                  ? "월 " + spokenWon(premium) + "까지 더 낼 수 있어요."
+                  : "월 " + spokenWon(-premium) + " 이상 낮아야 해요."}
+            </p>
+          )
         )}
         <div className="rule-line" />
         <p>

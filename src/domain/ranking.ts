@@ -48,8 +48,18 @@ export function rentCap(
 ) {
   const room = singleRoom(ledgers);
   if (row.annualKrw === null || budget === null || !room?.standardRentMonths) return null;
-  const fixed = row.annualKrw - room.standardRentKrw * room.standardRentMonths;
-  return Math.floor((budget - fixed) / room.standardRentMonths);
+  const count = BigInt(room.standardRentMonths);
+  const fixed = BigInt(row.annualKrw) - BigInt(room.standardRentKrw) * count;
+  const rest = BigInt(budget) - fixed;
+  const cap = Number((rest < 0n ? rest - count + 1n : rest) / count);
+  return Number.isSafeInteger(cap) ? cap : null;
+}
+
+function savedHourRate(delta: number | null, minutes: number | null) {
+  if (!delta || !minutes || Math.sign(delta) !== Math.sign(minutes)) return null;
+  const duration = BigInt(Math.abs(minutes));
+  const rate = Number((BigInt(Math.abs(delta)) * 60n + duration / 2n) / duration);
+  return Number.isSafeInteger(rate) ? rate : null;
 }
 
 export function compareRentals(
@@ -67,15 +77,13 @@ export function compareRentals(
   const savedMin = a.annualMin === null || b.annualMin === null ? null : a.annualMin - b.annualMin;
   const limit = rentCap(b, result.ledgers[b.id], a.annualKrw);
   const reference = singleRoom(result.ledgers[a.id]);
+  const premium = reference && limit !== null ? limit - reference.standardRentKrw : null;
   return {
     referenceId,
     targetId,
     annualDeltaKrw,
     savedMin,
-    monthlyPremiumKrw: reference && limit !== null ? limit - reference.standardRentKrw : null,
-    krwPerSavedHour:
-      annualDeltaKrw && savedMin && Math.sign(annualDeltaKrw) === Math.sign(savedMin)
-        ? Math.round((Math.abs(annualDeltaKrw) * 60) / Math.abs(savedMin))
-        : null,
+    monthlyPremiumKrw: Number.isSafeInteger(premium) ? premium : null,
+    krwPerSavedHour: savedHourRate(annualDeltaKrw, savedMin),
   };
 }

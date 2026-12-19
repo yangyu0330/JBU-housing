@@ -487,6 +487,43 @@ describe("추가 회귀", () => {
     b.visitsKrw = 20000;
     expect(row(input, "move").annualKrw).toBe(original + 35000);
   });
+  it("C26 · 거주지가 미정이어도 그 학기에 등교가 없으면 확인한 다른 학기 시간은 유지한다", () => {
+    const { input, dorm } = example();
+    input.schedule.secondWeekdays = [];
+    dorm.terms[1].status = "pending";
+    dorm.dailyMin = 10;
+    expect(row(input, "dorm")).toMatchObject({ annualKrw: null, annualMin: 570 });
+    input.schedule.secondWeekdays = [1];
+    expect(row(input, "dorm").annualMin).toBeNull();
+  });
+  it("U24 · 필터로 제외한 방의 공통 부담도 실제 금액과 중복 연결을 검사", () => {
+    const { input, a } = example();
+    const bill = { label: "월세와 관리비", krw: 530000, roomId: a.id, ym: "2027-03" };
+    input.common = [bill];
+    const calc = () => compare(input, rules, null);
+    expect(calc().base.rows).toHaveLength(2);
+    input.common.push(bill);
+    expect(calc).toThrow("공통 부담");
+    input.common.pop();
+    input.rent.monthlyBillsKrw = 90000;
+    expect(calc).toThrow("공통 부담");
+    bill.krw = 540000;
+    expect(calc().common[0].krw).toBe(540000);
+  });
+  it("C08·C09 · 월세 상한은 음수도 내림하고 시간당 단가는 큰 정수도 마지막에 반올림", () => {
+    const c = run(demoInput()).base;
+    const a = c.rows.find((r) => r.id === gy)!,
+      b = c.rows.find((r) => r.id === front)!;
+    a.annualKrw = 0;
+    b.annualKrw = 5400001;
+    expect(compareRentals(c, gy, front)?.monthlyPremiumKrw).toBe(-400001);
+    a.annualMin = 113;
+    b.annualMin = 0;
+    b.annualKrw = Number.MAX_SAFE_INTEGER - 6;
+    const expected = Number((BigInt(b.annualKrw) * 60n + 56n) / 113n);
+    expect(compareRentals(c, gy, front)?.krwPerSavedHour).toBe(expected);
+    expect(compareRentals(c, front, gy)?.krwPerSavedHour).toBe(expected);
+  });
   it("자료 누락과 필터 이탈, 직접 계약 독립", () => {
     const { input, a } = example();
     a.source = { kind: "manual" };

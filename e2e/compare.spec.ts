@@ -235,6 +235,7 @@ test("U22 · 추가 비용 다섯 기준과 미반영 항목", async ({ page }) 
   await click(page, "비교 결과 보기");
   await expect(headline(page)).toContainText("1만 2천 원");
   await expect(page.locator(".table-tip")).toContainText("식비 차이");
+  await expect(page.locator(".table-tip")).toContainText("수경재 본가 방문비");
   await click(page, "월요일");
   await plan(page, "dorm").locator("summary").first().click();
   await expect(plan(page, "dorm")).toContainText("42,500원");

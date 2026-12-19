@@ -1,4 +1,4 @@
-import { nonnegative, sum } from "./amounts";
+import { integer, nonnegative, sum } from "./amounts";
 import { type Attendance, attendance, terms } from "./calendar";
 import { sourceIssue } from "./deals";
 import { buildLeaseLedger } from "./lease";
@@ -34,16 +34,13 @@ function planLedgers(
   book: CostBook,
 ) {
   const ledgers: Ledgers = {};
-  const linked = new Set<string>();
   for (const room of rooms) {
     const dates = legs.flatMap((l, i) =>
       l.kind === "rent" && l.roomId === room.id ? calendar.byTerm[i].dates : [],
     );
     const ledger = buildLeaseLedger(room, rules.year + "-03", dates, input.rent.monthlyBillsKrw);
     ledgers[room.id] = ledger;
-    const shared = input.common?.filter((b) => b.roomId === room.id) ?? [];
     if (!ledger) {
-      if (shared.length) throw new Error("공통 부담과 연결한 계약기간을 확인해 주세요.");
       book.split(
         { item: "leaseUnknown", roomId: room.id },
         terms
@@ -55,20 +52,9 @@ function planLedgers(
       );
       continue;
     }
-    for (const bill of shared) {
-      const month = ledger.months.find((m) => m.ym === bill.ym && m.coverage !== "outside");
-      const id = room.id + "/" + bill.ym;
-      if (
-        !month ||
-        linked.has(id) ||
-        bill.krw === null ||
-        bill.krw !== sum([month.rentKrw, month.billsKrw])
-      )
-        throw new Error("공통 부담으로 연결한 월과 청구 전액을 다시 확인해 주세요.");
-      linked.add(id);
-      if (month.usesStandardRent) ledger.standardRentMonths--;
-    }
-    const charged = ledger.months.filter((m) => !linked.has(room.id + "/" + m.ym));
+    const shared = new Set(input.common?.filter((b) => b.roomId === room.id).map((b) => b.ym));
+    const charged = ledger.months.filter((m) => !shared.has(m.ym));
+    ledger.standardRentMonths = charged.filter((m) => m.usesStandardRent).length;
     for (const item of ["rent", "bills"] as const) {
       book.split(
         { item, roomId: room.id },
@@ -144,7 +130,7 @@ function cost(
       : 0;
     const start = ledgers[room.id]?.allCharges[0].periods[0].start ?? "";
     const { depositKrw, dueKrw, funding } = cashNeeded(room, ledgers[room.id], moving);
-    if (!isNew) currentDeposit += depositKrw;
+    if (!isNew) currentDeposit = integer(currentDeposit + depositKrw, "보증금");
     if (funding && room.financing?.loan) {
       const payments = interestSchedule(funding, room.financing.loan.rateBps);
       const line = { item: "interest", roomId: room.id };
@@ -183,7 +169,7 @@ function cost(
     routes: trips.rows,
     mobility: trips.mobility,
     annualKrw: sum(lines.map((l) => l.krw)),
-    annualMin: unknown ? null : trips.minutes,
+    annualMin: trips.minutes,
     upfrontKrw: first ? first.dueKrw : 0,
     refundableKrw: first?.depositKrw ?? currentDeposit,
     remainingRentKrw: sum(all.map((l) => l?.remainingRentKrw ?? null)),
@@ -282,6 +268,27 @@ function scenario(
     rentCapsKrw,
   };
 }
+// Shared bills apply even if their room is currently hidden or out of filter.
+function validateSharedBills(input: ComparisonInput, rules: Rules) {
+  const pending = new Map<string, Map<string, number | null>>();
+  for (const bill of input.common ?? []) {
+    nonnegative(bill.krw);
+    if (!bill.roomId && !bill.ym) continue;
+    if (!bill.roomId || !bill.ym) throw new Error("공통 부담의 방과 청구월을 확인해 주세요.");
+    if (!pending.has(bill.roomId)) {
+      const room = input.rent.choices.find((r) => r.id === bill.roomId);
+      if (!room) throw new Error("공통 부담의 방과 청구월을 확인해 주세요.");
+      const ledger = buildLeaseLedger(room, rules.year + "-03", [], input.rent.monthlyBillsKrw);
+      const charges = ledger?.months.filter((m) => m.coverage !== "outside") ?? [];
+      pending.set(room.id, new Map(charges.map((m) => [m.ym, sum([m.rentKrw, m.billsKrw])])));
+    }
+    const charges = pending.get(bill.roomId)!;
+    if (bill.krw === null || charges.get(bill.ym) !== bill.krw)
+      throw new Error("공통 부담으로 연결한 월과 청구 전액을 다시 확인해 주세요.");
+    charges.delete(bill.ym);
+  }
+}
+
 export function compare(input: ComparisonInput, rules: Rules, filtered: Filtered | null): Result {
   const calendar = attendance(input.schedule, rules);
   const { days, termDays, maxDays } = calendar;
@@ -291,19 +298,15 @@ export function compare(input: ComparisonInput, rules: Rules, filtered: Filtered
     new Set(input.rent.choices.map((c) => c.id)).size !== input.rent.choices.length
   )
     throw new Error("계획 또는 방 ID가 중복됐어요.");
-  for (const bill of input.common ?? []) {
-    nonnegative(bill.krw);
-    if (
-      !!bill.roomId !== !!bill.ym ||
-      (bill.roomId && !input.rent.choices.some((r) => r.id === bill.roomId))
-    )
-      throw new Error("공통 부담의 방과 청구월을 확인해 주세요.");
-  }
+  validateSharedBills(input, rules);
   const sharedKrw = sum((input.common ?? []).map((b) => b.krw));
   const run = (terms: TermNo[]) => {
     const result = scenario(input, rules, filtered, calendar, terms);
     // The cash view includes common obligations even though the rank does not.
-    for (const r of result.rows) sum([r.annualKrw, sharedKrw]);
+    for (const r of result.rows) {
+      sum([r.annualKrw, sharedKrw]);
+      if (r.annualKrw !== null) integer(r.annualKrw - result.rows[0].annualKrw!, "연간 비용 차이");
+    }
     return result;
   };
   return {
