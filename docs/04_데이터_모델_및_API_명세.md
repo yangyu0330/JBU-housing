@@ -565,3 +565,18 @@ type ClassDay = {
 | 504 | `UPSTREAM_TIMEOUT` | 5초 후 요청을 중단하고 사용자가 다시 시도할 수 있게 함 |
 
 시연 중 자동 반복 요청을 하지 않는다. 정상 조회로 경로가 없으면 `items: []`로 반환한다. 도착 순서가 바뀐 이전 요청, 취소한 요청, 수동 값으로 바꾼 뒤 도착한 응답은 무시한다. 외부 API의 원문 오류와 서버 키를 클라이언트에 전달하지 않는다.
+
+## 6. P2 입력과 반환값
+
+[실제 타입](../src/domain/types.ts)에서 계약별 필드 세 개를 추가한다. 모두 생략하면 이전과 같은 단독 자취다. 통화는 원, 비율은 0.01% 단위 정수다. `400`은 4%다.
+
+| 필드 | 의미 |
+| --- | --- |
+| `RentalChoice.sharing` | `people`은 본인을 포함한 인원이다. `bps`를 생략하면 균등 분담, 지정하면 `deposit`·`rent`·`bills`에 각각 본인 비율을 적용한다. |
+| `RentalChoice.financing` | `loan.principalKrw`와 `loan.rateBps`는 대출 원금과 연 금리, `equityRateBps`는 자기자본 연 수익률이다. `months`가 없으면 계약 청구월, 빈 배열이면 재확인, 선택한 경우 연월 목록이다. |
+| `RentalChoice.notice` | `id`는 LH 공고 번호, `option`은 참고한 단지·주택형이다. `source.kind`는 `manual`을 사용해 검색 조건이 바뀌어도 개인 견적을 유지한다. |
+| `Entry.funding` | `loanKrw`, `equityKrw`, `interestKrw`, 선택한 `opportunityKrw`와 적용 월을 반환한다. `Entry.depositKrw`는 본인 부담 보증금 전체다. 이자의 지출 항목은 `interest`다. |
+
+[아르바이트](../src/domain/work.ts)의 `weeklyHundredths`는 주당 가능한 근무시간을 0.01시간 단위로 저장한다. 예를 들어 주 8.5시간이면 850이다. [4년 비교](../src/domain/projection.ts)의 각 `Track`은 네 개의 계획 ID와 연도별 일회성 지출 처리, 추가·절감액으로 구성한다. 현재 선택한 시나리오에서 같은 ID를 찾아 다시 계산한다.
+
+LH 공고와 월세지수는 정적으로 제공한다. 공고에는 인터넷 접수 기간과 원문, PDF 주소를 함께 담고, 지수에는 통계표 출처, SHA-256, 기간, 기준월, 행정구역과 실거래 권역의 대응표를 저장한다. 별도 API 키나 회원 계정은 필요 없다.
