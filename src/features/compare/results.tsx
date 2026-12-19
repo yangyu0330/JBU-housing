@@ -38,6 +38,7 @@ type Actions = RoomActions & {
   change: Change;
   explore: () => void;
   add: () => void;
+  showPublic: () => void;
   info: () => void;
 };
 type Props = Actions & {
@@ -456,7 +457,13 @@ export function Results({
               ))}
             </section>
           )}
-          <PlanningTools planning={planning} input={input} result={result} name={name} />
+          <PlanningTools
+            planning={planning}
+            input={input}
+            result={result}
+            name={name}
+            showPublic={actions.showPublic}
+          />
           {rows.length > 0 && (
             <Analysis
               rows={rows}

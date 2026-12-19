@@ -52,6 +52,7 @@ type Props = RoomActions & {
   commit: () => void;
   explore: () => void;
   add: () => void;
+  showPublic: () => void;
 };
 type Section = Pick<Props, "w" | "change" | "areas">;
 const modes = [
@@ -305,7 +306,7 @@ function DormStep({ w, change, areas }: Section) {
   );
 }
 
-function RoomsStep({ w, areas, change, add, explore, openRoom, removeRoom }: Props) {
+function RoomsStep({ w, areas, change, add, explore, openRoom, removeRoom, showPublic }: Props) {
   const { input } = w;
   const { rent } = input;
   return (
@@ -353,6 +354,9 @@ function RoomsStep({ w, areas, change, add, explore, openRoom, removeRoom }: Pro
             <PenLine />
             자취방 직접 입력
           </Button>
+          <Button variant="secondary" onClick={showPublic} aria-haspopup="dialog">
+            공공임대 공고
+          </Button>
         </div>
       </section>
       {rent.choices.length > 0 && (
@@ -362,10 +366,17 @@ function RoomsStep({ w, areas, change, add, explore, openRoom, removeRoom }: Pro
             <div key={room.id} className="inset substack">
               <div className="row wrap-row">
                 <strong>{roomLabel(room, areas)}</strong>
-                <small>{room.source.kind === "manual" ? "직접 설정" : "과거 거래 참고"}</small>
+                <small>
+                  {room.notice
+                    ? "공공임대 가정"
+                    : room.source.kind === "manual"
+                      ? "직접 설정"
+                      : "과거 거래 참고"}
+                </small>
               </div>
               <p>
-                보증금 {shortWon(room.depositKrw)} · 월세 {shortWon(room.rentKrw)}
+                {room.sharing && room.sharing.people + "인 공동 자취 · 방 전체 "}보증금{" "}
+                {shortWon(room.depositKrw)} · 월세 {shortWon(room.rentKrw)}
               </p>
               <div className="actions wrap-row">
                 <Button variant="outline" onClick={() => openRoom(room)}>

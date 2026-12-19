@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { BriefcaseBusiness, CalendarDays, ChevronRight, type LucideIcon } from "lucide-react";
+import {
+  BriefcaseBusiness,
+  CalendarDays,
+  ChevronRight,
+  Building2,
+  type LucideIcon,
+} from "lucide-react";
 import { Modal } from "@/components/ui/dialog";
 import type { Comparison, ComparisonInput, CostRow } from "@/domain/types";
 import { type Planning } from "./state";
@@ -41,8 +47,9 @@ type Props = {
   result: Comparison;
   name: (row: CostRow) => string;
   planning: Planning;
+  showPublic: () => void;
 };
-export function PlanningTools({ input, result, name, planning }: Props) {
+export function PlanningTools({ input, result, name, planning, showPublic }: Props) {
   const [panel, open] = useState<"work" | "years">();
   const close = () => open(undefined);
   const { rows } = result;
@@ -67,6 +74,12 @@ export function PlanningTools({ input, result, name, planning }: Props) {
             planning.startTracks(rows);
             open("years");
           }}
+        />
+        <Tool
+          icon={Building2}
+          title="공공임대 공고"
+          note="고양·양주 LH 임대조건"
+          open={showPublic}
         />
       </div>
       {panel === "work" && planning.work && (

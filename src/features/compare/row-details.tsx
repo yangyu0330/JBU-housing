@@ -16,6 +16,7 @@ import { type Change, legLabel, roomLabel } from "./model";
 import { lineLabel } from "./results-format";
 import { RouteButton } from "@/features/mobility/route-button";
 import { FundingSummary } from "@/features/planning/funding-fields";
+import { NoticeSource } from "@/features/planning/notices";
 import { myPart } from "@/domain/funding";
 
 export type RoomActions = {
@@ -213,7 +214,8 @@ export function RowDetails({
                   ? "과거 대표 조합"
                   : "개별 거래"}
             </strong>
-            {source.kind === "manual" && (
+            {room.notice && <NoticeSource room={room} />}
+            {!room.notice && source.kind === "manual" && (
               <small>
                 직접 정한 가격과 기간이에요. 같은 조건으로 계약할 수 있는지 확인해 주세요.
               </small>

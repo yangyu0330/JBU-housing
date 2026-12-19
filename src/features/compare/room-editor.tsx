@@ -9,6 +9,7 @@ import { attendance } from "@/domain/calendar";
 import { buildLeaseLedger, chargePeriods, refreshEdits } from "@/domain/lease";
 import { cashNeeded, myDeposit } from "@/domain/funding";
 import { FundingFields } from "@/features/planning/funding-fields";
+import { NoticeSource } from "@/features/planning/notices";
 import { checkRoute } from "@/domain/travel";
 import type { Area, LeaseSpan, RentalChoice, RouteInput } from "@/domain/types";
 import { won } from "@/lib/format";
@@ -205,7 +206,11 @@ export function RoomEditor({
           <div className="row wrap-row">
             <h3>
               <House />
-              {room.areaCode ? roomLabel({ ...room, name: undefined }, areas) : "내가 찾은 방"}
+              {room.notice
+                ? "공공임대 비교"
+                : room.areaCode
+                  ? roomLabel({ ...room, name: undefined }, areas)
+                  : "내가 찾은 방"}
             </h3>
             <span className="badge">
               {source.kind === "manual"
@@ -215,6 +220,7 @@ export function RoomEditor({
                   : "개별 거래 참고"}
             </span>
           </div>
+          {room.notice && <NoticeSource room={room} editing />}
           {source.kind !== "manual" ? (
             <p className="muted">
               과거 계약 가격을 참고한 견적이에요. 실제 계약일과 납부 횟수를 확인해 주세요.

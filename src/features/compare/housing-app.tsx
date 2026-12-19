@@ -31,6 +31,7 @@ import { checkPassScope } from "./pass-review";
 import { CandidateFilters, usePreferences } from "@/features/mobility/analysis";
 import { ScheduleContext } from "@/features/mobility/route-button";
 import { usePlanning } from "@/features/planning/state";
+import { PublicNotices } from "@/features/planning/notices";
 
 type Download =
   { status: "loading" | "error" | "version"; data: null } | { status: "ready"; data: RentalData };
@@ -105,6 +106,7 @@ export function HousingApp() {
   const planning = usePlanning();
   const [confirm, setConfirm] = useState<Confirm>();
   const [info, setInfo] = useState(false);
+  const [notices, setNotices] = useState(false);
   const [editor, setEditor] = useState<RoomDraft>();
   const [problem, setProblem] = useState("");
   const [roomProblem, setRoomProblem] = useState("");
@@ -189,6 +191,7 @@ export function HousingApp() {
         setNotice("");
         preferences.reset();
         planning.reset();
+        setNotices(false);
         dispatch({ type: "reset" });
         if (status === "loading") retry();
       },
@@ -273,7 +276,14 @@ export function HousingApp() {
       },
     });
   }
-  const actions = { change, explore, openRoom, removeRoom, add };
+  const actions = {
+    change,
+    explore,
+    openRoom,
+    removeRoom,
+    add,
+    showPublic: () => setNotices(true),
+  };
   function back() {
     setProblem("");
     setNotice("");
@@ -401,6 +411,16 @@ export function HousingApp() {
             close={() => setInfo(false)}
             demo={state.demo}
             input={w ? selectedInput(w) : undefined}
+          />
+        )}
+        {notices && w && (
+          <PublicNotices
+            close={() => setNotices(false)}
+            choose={(room, blank) => {
+              setNotices(false);
+              setRoomProblem("");
+              setEditor({ room, blank });
+            }}
           />
         )}
         {editor && w && (
