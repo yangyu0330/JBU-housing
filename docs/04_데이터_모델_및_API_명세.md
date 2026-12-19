@@ -491,7 +491,11 @@ declare function compareRentals(
 
 ## 5. P1 외부 조회 인터페이스
 
-두 요청은 사용자가 조회를 선택할 때만 보낸다. `Content-Type: application/json`을 사용하고 응답은 `Cache-Control: no-store`로 돌려준다. 아래 위치와 응답은 형식을 설명하는 테스트 값이다.
+두 외부 조회 요청은 사용자가 조회를 선택할 때만 보낸다. `Content-Type: application/json`을 사용하고 응답은 `Cache-Control: no-store`로 돌려준다. 아래 위치와 응답은 형식을 설명하는 테스트 값이다.
+
+### GET /api/capabilities
+
+경로 편집창에서 이 앱의 서버에 연동 가능 여부만 묻는다. 응답은 `{ "places": false, "transit": false }` 형식이며 두 불리언은 해당 키의 설정 여부를 나타낸다. 외부 통신과 인증 성공 여부 검사는 하지 않는다. 키와 사용자 입력을 포함하지 않고 `Cache-Control: no-store`를 적용한다.
 
 ### POST /api/places
 
@@ -504,6 +508,8 @@ declare function compareRentals(
 ```
 
 앞뒤 공백을 제거한 1~80자 검색어를 [카카오 로컬 키워드 검색](https://developers.kakao.com/docs/ko/local/dev-guide)에 전달한다. `documents[].place_name`을 표시명으로 쓰고 문자열 `x`를 경도, `y`를 위도 숫자로 바꾼다. 상위 다섯 곳까지만 반환한다. 일치하는 곳이 없으면 HTTP 200과 빈 목록을 돌려준다.
+
+`kind`를 생략하거나 `keyword`로 보내면 위와 같이 동작한다. `address`를 지정하면 같은 서비스의 주소 검색을 한 번만 호출하고 `address_name`을 표시명으로 쓴다. 검색에 실패해도 다른 종류의 검색을 자동 실행하지 않는다.
 
 ### POST /api/transit
 
@@ -522,6 +528,8 @@ declare function compareRentals(
 
 도시 내 결과인 `result.searchType = 0`에서 `path[].info.payment`와 `totalTime`을 요금과 시간으로 변환한다. 다른 응답 형식은 지원 여부를 확인할 때까지 수동 입력으로 돌린다. 사용자가 고른 양방향 경로를 합산할 때만 하루 왕복 값을 채운다. 한 방향 응답을 두 배로 만들지 않는다.
 
+`subPath`의 구간 종류와 시간이 확인되면 도보 합계 `walkMin`과 환승 횟수 `transfers`를 추가로 반환한다. 이 수치는 이미 총시간에 포함된 내역이다. 선택 후 편도 운임과 소요시간을 수정해 실지출과 교내 이동을 보정할 수 있다.
+
 ### P1 셔틀에 필요한 추가 정보
 
 ```ts
@@ -538,6 +546,8 @@ type ClassDay = {
 ```
 
 출발·도착·수업 및 승차장 도착 시각은 해당 날짜의 한국 시각 자정부터의 분이다. 소요·도보·여유는 분 단위 길이다. 기점과 경유지 시각을 구분한다. 출발 시각만 확인되면 도착은 `null`로 두고, 소요시간을 입력한 경우에만 예상 시각을 계산한다. 이전 학기 자료는 참고용으로만 쓴다. 대기·승차·환승 시간은 [05 문서](./05_계산엔진_상세설계.md) 기준으로 합산한다.
+
+`Trip.journey`는 [방향별 경로](../src/domain/journey.ts)다. 선택한 일반 경로와 셔틀 연결 구간, 예상 운행편, 공통·요일별 시각을 포함한다. 기존 `dailyKrw`와 `dailyMin`은 왕복 입력으로 돌아갈 때 쓴다. 편도 정보가 부족하더라도 이전 왕복값을 섞지 않는다. `ShuttleTrip`은 운행기간 `start`, `end`와 경유 여부 `via`를 함께 검사한다. 연간 결과의 [`mobility`](../src/domain/mobility.ts)에는 요일별 횟수와 편도시간, 비용 차이만 집계한다. 검색어와 좌표를 집계에 복사하지 않는다.
 
 ### 실패 처리
 
