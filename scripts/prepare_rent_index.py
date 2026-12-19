@@ -90,6 +90,13 @@ def extract(rows):
     return dict(sorted(series.items()))
 
 
+def content_digest(data):
+    """Detect a change to the extracted series or its source in an offline check."""
+    values = {key: value for key, value in data.items() if key != "contentSha256"}
+    canonical = json.dumps(values, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def validate(data):
     if data.get("source") != SOURCE or not re.fullmatch(r"[0-9a-f]{64}", data.get("sha256") or ""):
         raise ValueError("시계열 출처와 원본 파일의 SHA-256을 확인하세요.")
@@ -100,14 +107,17 @@ def validate(data):
     months = periods()
     for code, series in data["values"].items():
         if (len(series) != len(months) or series[months.index(BASE)] != 100
-                or any(not math.isfinite(i) or i <= 0 for i in series)):
+                or any(type(i) not in (int, float) or not math.isfinite(i) or i <= 0 for i in series)):
             raise ValueError(f"지수 누락 또는 기준월 불일치 {code}")
+    if data.get("contentSha256") != content_digest(data):
+        raise ValueError("저장한 지수 자료가 달라졌습니다. 원본에서 다시 추출해 주세요.")
 
 
 def snapshot(book):
     data = {"source": SOURCE, "sha256": hashlib.sha256(book.read_bytes()).hexdigest(),
             "from": FIRST, "to": LAST, "base": BASE, "regions": REGIONS, "areas": areas(),
             "values": extract(read_rows(book))}
+    data["contentSha256"] = content_digest(data)
     validate(data)
     return data
 

@@ -32,6 +32,13 @@ class RentIndexTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             prep.validate(self.data)
 
+    def test_offline_check_detects_intermediate_value_and_source_changes(self):
+        with self.assertRaisesRegex(ValueError, "저장한 지수"):
+            prep.validate({**self.data, "sha256": "0" * 64})
+        self.data["values"]["41281"][24] += 0.01
+        with self.assertRaisesRegex(ValueError, "저장한 지수"):
+            prep.validate(self.data)
+
     def test_header_ambiguity_and_duplicate_region(self):
         def day(ym):
             return str((date.fromisoformat(ym + "-01") - date(1899, 12, 30)).days)

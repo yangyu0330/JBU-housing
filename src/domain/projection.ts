@@ -44,6 +44,11 @@ function laterYear(
   const extension = active
     ? ledger.months.filter((m, i) => start + i > last && m.coverage !== "outside")
     : [];
+  // Only the projected pattern repeats the first year's shared bill exclusions.
+  // A held deposit still accrues interest in a shared month.
+  const payable = extension.filter(
+    (m) => !input.common?.some((b) => b.roomId === id && b.ym === m.ym),
+  );
   const months = [...actual, ...extension];
   const f = input.rent.choices.find((r) => r.id === id)?.financing;
   let interest: number | null = 0;
@@ -60,7 +65,7 @@ function laterYear(
     );
   }
   return {
-    amount: sum([charges(months), interest]),
+    amount: sum([charges(actual), charges(payable), interest]),
     months: actual.length,
     extended: extension.length,
   };

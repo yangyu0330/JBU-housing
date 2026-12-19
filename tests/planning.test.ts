@@ -140,6 +140,29 @@ it("H04 두 방과 수경재 대기 네 조합에서 첫해가 해당 비교표�
   expect(input).toEqual(before);
 });
 
+it("H04 · 18개월 계약의 잔여 청구는 그대로 두고 연장하는 달에는 공통 부담을 다시 더하지 않는다", () => {
+  const input = demoInput();
+  const room = input.rent.choices[0];
+  room.source = { kind: "manual" };
+  room.spans[0].end = "2028-08-31";
+  room.financing = { loan: { principalKrw: 600000, rateBps: 400 } };
+  input.common = ["2027-03", "2027-09"].map((ym) => ({
+    label: "공통 월세",
+    krw: 530000,
+    roomId: room.id,
+    ym,
+  }));
+  const comparison = run(input).base;
+  const plan = repeatPlan(front);
+  const keep = projectTrack(input, comparison, plan);
+  expect(keep.years[0].housingKrw).toBe(10 * 530000 + 24000);
+  // March 2028 is an actual obligation. The repeated September pattern is shared.
+  expect(keep.years[1].housingKrw).toBe(11 * 530000 + 24000);
+  expect(keep.years[1].annualKrw).toBe(6074000);
+  plan[1] = { planId: "home" };
+  expect(projectTrack(input, comparison, plan).years[1].carryKrw).toBe(6 * 530000 + 12000);
+});
+
 it("H04 18개월 납부표를 이어 쓸 때와 중도에 통학을 선택할 때 잔여 6개월을 한 번만 더한다", () => {
   const input = demoInput();
   const room = input.rent.choices[0];

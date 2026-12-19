@@ -34,13 +34,32 @@ export function WorkPanel({
         incomeKrw,
         uncoveredKrw,
       } = workBudget(a, b, work);
-      if (delta === null) return <p className="warn">두 계획의 연간 지출을 먼저 확인해 주세요.</p>;
+      const travel =
+        savedMin === null
+          ? "양쪽 왕복 시간을 입력하면 이동시간을 비교할 수 있어요."
+          : savedMin === 0
+            ? "등하교 시간이 같아요."
+            : "등하교 시간이 연 " +
+              duration(Math.abs(savedMin)) +
+              (savedMin > 0 ? " 줄어요." : " 늘어요.");
+      if (delta === null)
+        return (
+          <>
+            <p className="warn">두 계획의 연간 지출을 먼저 확인해 주세요.</p>
+            <p>{travel}</p>
+          </>
+        );
       if (delta <= 0)
         return (
-          <p className="note">
-            {delta === 0 ? "두 계획의 지출이 같아요." : "연 " + won(-delta) + "을 아낄 수 있어요."}{" "}
-            추가 근무가 필요 없어요.
-          </p>
+          <>
+            <p className="note">
+              {delta === 0
+                ? "두 계획의 지출이 같아요."
+                : "연 " + won(-delta) + "을 아낄 수 있어요."}{" "}
+              추가 근무가 필요 없어요.
+            </p>
+            <p>{travel}</p>
+          </>
         );
       return (
         <>
@@ -61,21 +80,15 @@ export function WorkPanel({
             )}
           </div>
           <div className="substack">
-            {savedMin === null ? (
-              <p>양쪽 왕복 시간을 입력하면 절약한 시간과 비교할 수 있어요.</p>
-            ) : (
-              <p>
-                {savedMin === 0
-                  ? "등하교 시간이 같아요."
-                  : "등하교 시간이 연 " +
-                    duration(Math.abs(savedMin)) +
-                    (savedMin > 0 ? " 줄어요." : " 늘어요.")}{" "}
-                {extraMin !== null &&
-                  (extraMin === 0
-                    ? "줄어든 시간이 필요 근무시간 이상이에요."
-                    : "이동에서 줄어든 시간 외에 " + duration(extraMin) + "이 더 필요해요.")}
-              </p>
-            )}
+            <p>
+              {travel}{" "}
+              {savedMin !== null &&
+                savedMin > 0 &&
+                extraMin !== null &&
+                (extraMin === 0
+                  ? "줄어든 시간이 필요 근무시간 이상이에요."
+                  : "이동에서 줄어든 시간 외에 " + duration(extraMin) + "이 더 필요해요.")}
+            </p>
             {incomeKrw !== null && uncoveredKrw !== null && (
               <p className="note">
                 입력한 시간으로 연 {won(incomeKrw)} 수령 예상 ·{" "}

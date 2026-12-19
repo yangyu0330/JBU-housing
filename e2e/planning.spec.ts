@@ -88,6 +88,10 @@ test("H03 아르바이트 계산은 현금 순위를 바꾸지 않고 초기화�
   await expect(d.getByText(/잘못 입력한 항목/)).toBeHidden();
   await fill(d, "주당 가능한 근무 시간", "12.5");
   await expect(d).toContainText("추가 지출 충당 가능");
+  await select(d, "기준 계획", front);
+  await expect(d).toContainText("추가 근무가 필요 없어요.");
+  await expect(d).toContainText("등하교 시간이 연 298시간 40분 늘어요.");
+  await select(d, "기준 계획", "home");
   await checkWidth(page);
   await click(d, "닫기");
   await expect(r.locator("summary").first()).toContainText("678만 원");
@@ -133,6 +137,11 @@ test("H04 두 안의 4년 누적, 조정액, 24개월 계약을 남기고 통학
   await click(page, "4년 누적 비용");
   await click(d, "B안 편집");
   await expect(field(d, "B안 2028학년도")).toHaveValue("home");
+  await select(d, "B안 2028학년도", front);
+  await expect(field(d, "B안 4년 일괄 선택")).toHaveValue("");
+  await select(d, "B안 4년 일괄 선택", front);
+  await expect(d).toContainText("B안 26,520,000원");
+  await expect(field(d, "B안 2028학년도 조정 금액")).toHaveCount(0);
 });
 
 test("H01~H04 직접 입력한 통학과 공동 자취를 비교하고 방을 지우면 재선택 요청", async ({

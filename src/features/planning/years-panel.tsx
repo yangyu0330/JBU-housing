@@ -38,7 +38,11 @@ export function YearsPanel(props: Props) {
   const summary = totals(props);
   const selected = summary[tab];
   const delta = summary.difference;
-  const same = track.every((y) => y.planId === track[0].planId) ? track[0].planId : "";
+  const same = track.every(
+    (y) => y.planId === track[0].planId && !y.adjustment && (!y.once || y.once === "auto"),
+  )
+    ? track[0].planId
+    : "";
   const setTrack = (next: Track) => update({ ...tracks, [tab]: next });
   function patch(i: number, v: Partial<YearChoice>) {
     const next = structuredClone(track);
@@ -234,7 +238,10 @@ export function YearsPanel(props: Props) {
           가정해요.
         </p>
         {!!input.common?.length && (
-          <p>현재 공통 부담과 연결해 제외한 금액은 같은 연간 계획을 다시 적용할 때도 제외해요.</p>
+          <p>
+            공통 부담과 연결한 달은 납부 패턴을 반복할 때도 빼요. 원래 계약에 남은 청구와 보증금
+            대출이자는 그대로 반영해요.
+          </p>
         )}
       </Fold>
     </div>
