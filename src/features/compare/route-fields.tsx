@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RouteButton } from "@/features/mobility/route-button";
 import { Footprints } from "lucide-react";
 import {
   Add,
@@ -22,33 +23,37 @@ export function TripFields({
   update,
   required = false,
   walk = true,
+  when,
 }: {
   trip: Trip;
   label: string;
   update: (next: Trip) => void;
   required?: boolean;
   walk?: boolean;
+  when?: RouteOverride["when"];
 }) {
   return (
     <div className="substack">
-      <div className="fields">
-        <Numeric
-          label="하루 왕복비"
-          ariaLabel={label + " 왕복비"}
-          value={trip.dailyKrw}
-          required={required}
-          onValue={(dailyKrw) => update({ ...trip, dailyKrw })}
-        />
-        <Numeric
-          label="왕복 시간"
-          ariaLabel={label + " 왕복 시간"}
-          unit="min"
-          value={trip.dailyMin}
-          placeholder="선택"
-          onValue={(dailyMin) => update({ ...trip, dailyMin })}
-        />
-      </div>
-      {walk && (
+      {!trip.journey && (
+        <div className="fields">
+          <Numeric
+            label="하루 왕복비"
+            ariaLabel={label + " 왕복비"}
+            value={trip.dailyKrw}
+            required={required}
+            onValue={(dailyKrw) => update({ ...trip, dailyKrw })}
+          />
+          <Numeric
+            label="왕복 시간"
+            ariaLabel={label + " 왕복 시간"}
+            unit="min"
+            value={trip.dailyMin}
+            placeholder="선택"
+            onValue={(dailyMin) => update({ ...trip, dailyMin })}
+          />
+        </div>
+      )}
+      {walk && !trip.journey && (
         <Button
           variant="secondary"
           className="self-start"
@@ -59,6 +64,11 @@ export function TripFields({
           걸어서 등교 · 0원
         </Button>
       )}
+      <RouteButton
+        targets={[
+          { id: label, label, route: trip, when, apply: (journey) => update({ ...trip, journey }) },
+        ]}
+      />
     </div>
   );
 }
@@ -181,7 +191,12 @@ function OverrideEditor({
         </p>
       )}
       {use !== "home" && (
-        <TripFields trip={use} label="예외" update={(use) => update({ ...item, use })} />
+        <TripFields
+          trip={use}
+          when={when}
+          label="예외"
+          update={(use) => update({ ...item, use })}
+        />
       )}
     </div>
   );
@@ -263,12 +278,21 @@ export function RouteFields({
                   })
                 }
               />
-              <Numeric
-                label="정기권 없는 달의 일반 왕복비"
-                value={route.pass.regularKrw}
-                onValue={(regularKrw) => update({ ...route, pass: { ...route.pass!, regularKrw } })}
-                hint="위의 하루 왕복비에는 정기권을 제외한 추가 운임만 입력해 주세요. 월별 운임 차이는 경로 예외로 수정할 수 있어요."
-              />
+              {route.journey ? (
+                <small>
+                  정기권 이용 월에는 경로 편집창의 구간별 추가 운임을 써요. 경로 예외는 해당 예외에
+                  넣은 실지출액을 사용합니다.
+                </small>
+              ) : (
+                <Numeric
+                  label="정기권 없는 달의 일반 왕복비"
+                  value={route.pass.regularKrw}
+                  onValue={(regularKrw) =>
+                    update({ ...route, pass: { ...route.pass!, regularKrw } })
+                  }
+                  hint="위의 하루 왕복비에는 정기권을 제외한 추가 운임만 입력해 주세요. 월별 운임 차이는 경로 예외로 수정할 수 있어요."
+                />
+              )}
               {!route.pass.months.length && (
                 <small>이용 월을 선택하지 않으면 일반 왕복비를 사용해요.</small>
               )}

@@ -18,6 +18,7 @@ import {
   newRoom,
   reducer,
   roomLabel,
+  rowName,
   saveRoom,
   selectedInput,
   uniqueId,
@@ -27,6 +28,8 @@ import { Results } from "./results";
 import { type RoomDraft, RoomEditor } from "./room-editor";
 import { scenarios } from "@/domain/plans";
 import { checkPassScope } from "./pass-review";
+import { CandidateFilters, usePreferences } from "@/features/mobility/analysis";
+import { ScheduleContext } from "@/features/mobility/route-button";
 
 type Download =
   { status: "loading" | "error" | "version"; data: null } | { status: "ready"; data: RentalData };
@@ -97,6 +100,7 @@ function validateResult(w: Snapshot, data: RentalData | null) {
 type Confirm = { title: string; description: string; action: string; run: () => void };
 export function HousingApp() {
   const [state, dispatch] = useReducer(reducer, initialState);
+  const preferences = usePreferences();
   const [confirm, setConfirm] = useState<Confirm>();
   const [info, setInfo] = useState(false);
   const [editor, setEditor] = useState<RoomDraft>();
@@ -108,7 +112,7 @@ export function HousingApp() {
   const w = state.draft ?? state.saved;
   const filtered = useMemo(() => deals(w, data), [w, data]);
   const view = useMemo(() => {
-    if (!w || state.screen !== "result") return null;
+    if (!w || (state.screen !== "result" && state.screen !== "areas")) return null;
     const input = selectedInput(w);
     try {
       return { input, calculation: compare(input, rules, filtered) };
@@ -181,6 +185,7 @@ export function HousingApp() {
         setEditor(undefined);
         setRoomProblem("");
         setNotice("");
+        preferences.reset();
         dispatch({ type: "reset" });
         if (status === "loading") retry();
       },
@@ -274,136 +279,150 @@ export function HousingApp() {
   const loading = status === "loading";
   const start = state.screen === "start";
   return (
-    <div className={start ? "surface start" : "surface"}>
-      <Header
-        start={start}
-        demo={state.demo}
-        changed={state.changed}
-        reset={reset}
-        info={() => setInfo(true)}
-      />
-      {(status === "error" || status === "version") && !start && (
-        <div className="wrap">
-          <div className="warn data-warn" role="alert">
-            <CircleAlert />
-            <p>
-              {status === "version"
-                ? "앱과 월세 자료의 버전이 달라요. 자료를 새로 불러온 뒤 거래를 다시 선택해 주세요."
-                : "월세 자료를 불러오지 못했어요."}{" "}
-              통학·수경재와 직접 입력한 방은 계속 비교할 수 있어요.
-            </p>
-            <Button variant="outline" size="sm" onClick={retry}>
-              <RefreshCw />
-              월세 자료 다시 읽기
-            </Button>
-          </div>
-        </div>
-      )}
-      {notice && state.screen === "rooms" && (
-        <div role="status" className="wrap">
-          <p className="note mt-4">{notice}</p>
-        </div>
-      )}
-      {start && (
-        <Start
-          data={data}
-          begin={(demo) => dispatch({ type: "start", demo })}
-          info={() => setInfo(true)}
-        />
-      )}
-      {view && !view.calculation && (
-        <main className="wrap workspace">
-          <section className="card stack">
-            <h1>비교 조건을 확인해 주세요</h1>
-            <p role="alert" className="error">
-              {view.message}
-            </p>
-            <Button onClick={() => dispatch({ type: "edit" })}>상세 수정</Button>
-          </section>
-        </main>
-      )}
-      {view?.calculation && (
-        <Results
-          {...actions}
-          input={view.input}
-          calculation={view.calculation}
-          filtered={filtered}
-          key={JSON.stringify(scenarios(view.input))}
-          loading={loading}
-          edit={() => {
-            setProblem("");
-            dispatch({ type: "edit" });
-          }}
-          areas={areas}
-          info={() => setInfo(true)}
-          error={problem}
-        />
-      )}
-      {w && state.screen === "areas" && (
-        <Explorer
-          filter={w.input.filter}
-          update={(filter) => change((d) => (d.input.filter = filter))}
-          data={data}
-          filtered={filtered}
-          back={back}
-          select={pick}
-          add={add}
-          loading={loading}
-        />
-      )}
-      {state.draft && ["schedule", "rooms", "dorm"].includes(state.screen) && (
-        <Builder
-          {...actions}
-          key={state.screen}
-          w={state.draft}
-          areas={areas}
-          screen={state.screen}
-          error={problem}
-          next={(screen) => {
-            setNotice("");
-            setProblem("");
-            dispatch({ type: "go", screen });
-          }}
-          editing={!!state.saved}
-          back={back}
-          cancel={() => {
-            setProblem("");
-            setNotice("");
-            dispatch({ type: "cancel" });
-          }}
-          commit={() => write(state.draft!, true)}
-        />
-      )}
-      {info && (
-        <Sources
-          close={() => setInfo(false)}
+    <ScheduleContext value={w?.input.schedule}>
+      <div className={start ? "surface start" : "surface"}>
+        <Header
+          start={start}
           demo={state.demo}
-          input={w ? selectedInput(w) : undefined}
+          changed={state.changed}
+          reset={reset}
+          info={() => setInfo(true)}
         />
-      )}
-      {editor && w && (
-        <RoomEditor
-          {...editor}
-          parentError={roomProblem}
-          workspace={w}
-          areas={areas}
-          save={save}
-          close={() => {
-            setEditor(undefined);
-            setRoomProblem("");
-          }}
-        />
-      )}
-      {confirm && (
-        <Confirmation
-          {...confirm}
-          onClose={() => setConfirm(undefined)}
-          onConfirm={() => {
-            setConfirm(undefined);
-            confirm.run();
-          }}
-        />
-      )}
-    </div>
+        {(status === "error" || status === "version") && !start && (
+          <div className="wrap">
+            <div className="warn data-warn" role="alert">
+              <CircleAlert />
+              <p>
+                {status === "version"
+                  ? "앱과 월세 자료의 버전이 달라요. 자료를 새로 불러온 뒤 거래를 다시 선택해 주세요."
+                  : "월세 자료를 불러오지 못했어요."}{" "}
+                통학·수경재와 직접 입력한 방은 계속 비교할 수 있어요.
+              </p>
+              <Button variant="outline" size="sm" onClick={retry}>
+                <RefreshCw />
+                월세 자료 다시 읽기
+              </Button>
+            </div>
+          </div>
+        )}
+        {notice && state.screen === "rooms" && (
+          <div role="status" className="wrap">
+            <p className="note mt-4">{notice}</p>
+          </div>
+        )}
+        {start && (
+          <Start
+            data={data}
+            begin={(demo) => dispatch({ type: "start", demo })}
+            info={() => setInfo(true)}
+          />
+        )}
+        {state.screen === "result" && view && !view.calculation && (
+          <main className="wrap workspace">
+            <section className="card stack">
+              <h1>비교 조건을 확인해 주세요</h1>
+              <p role="alert" className="error">
+                {view.message}
+              </p>
+              <Button onClick={() => dispatch({ type: "edit" })}>상세 수정</Button>
+            </section>
+          </main>
+        )}
+        {state.screen === "result" && view?.calculation && (
+          <Results
+            preferences={preferences}
+            {...actions}
+            input={view.input}
+            calculation={view.calculation}
+            filtered={filtered}
+            key={JSON.stringify(scenarios(view.input))}
+            loading={loading}
+            edit={() => {
+              setProblem("");
+              dispatch({ type: "edit" });
+            }}
+            areas={areas}
+            info={() => setInfo(true)}
+            error={problem}
+          />
+        )}
+        {w && state.screen === "areas" && (
+          <Explorer
+            candidates={
+              view?.calculation && (
+                <CandidateFilters
+                  preferences={preferences}
+                  name={(row) => rowName(row, view.input, areas)}
+                  rows={view.calculation.base.rows.filter((row) =>
+                    row.terms.some((l) => l.kind === "rent"),
+                  )}
+                />
+              )
+            }
+            filter={w.input.filter}
+            update={(filter) => change((d) => (d.input.filter = filter))}
+            data={data}
+            filtered={filtered}
+            back={back}
+            select={pick}
+            add={add}
+            loading={loading}
+          />
+        )}
+        {state.draft && ["schedule", "rooms", "dorm"].includes(state.screen) && (
+          <Builder
+            {...actions}
+            key={state.screen}
+            w={state.draft}
+            areas={areas}
+            screen={state.screen}
+            error={problem}
+            next={(screen) => {
+              setNotice("");
+              setProblem("");
+              dispatch({ type: "go", screen });
+            }}
+            editing={!!state.saved}
+            back={back}
+            cancel={() => {
+              setProblem("");
+              setNotice("");
+              dispatch({ type: "cancel" });
+            }}
+            commit={() => write(state.draft!, true)}
+          />
+        )}
+        {info && (
+          <Sources
+            close={() => setInfo(false)}
+            demo={state.demo}
+            input={w ? selectedInput(w) : undefined}
+          />
+        )}
+        {editor && w && (
+          <RoomEditor
+            {...editor}
+            parentError={roomProblem}
+            workspace={w}
+            areas={areas}
+            save={save}
+            close={() => {
+              setEditor(undefined);
+              setRoomProblem("");
+            }}
+          />
+        )}
+        {confirm && (
+          <Confirmation
+            {...confirm}
+            onClose={() => setConfirm(undefined)}
+            onConfirm={() => {
+              setConfirm(undefined);
+              confirm.run();
+            }}
+          />
+        )}
+      </div>
+    </ScheduleContext>
   );
 }

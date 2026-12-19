@@ -20,6 +20,7 @@ import { AreaDetail } from "./detail";
 import { MapView } from "./map";
 
 type Props = {
+  candidates?: React.ReactNode;
   filter: Filter;
   update: (filter: Filter) => void;
   data: RentalData | null;
@@ -29,7 +30,17 @@ type Props = {
   select: (r: RentalChoice, blank?: boolean) => void;
   loading: boolean;
 };
-export function Explorer({ filter, update, data, filtered, back, select, add, loading }: Props) {
+export function Explorer({
+  filter,
+  update,
+  data,
+  filtered,
+  back,
+  select,
+  add,
+  loading,
+  candidates,
+}: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState(filter);
   const [map, setMap] = useState(false);
@@ -128,6 +139,15 @@ export function Explorer({ filter, update, data, filtered, back, select, add, lo
           />
         </Fold>
         <p className="muted">{filterLabel(filter)} · 신규 계약</p>
+        <Fold title="저장한 자취 후보의 편도시간·셔틀">
+          <small>
+            직접 지정한 출발지만 비교해요. 입사 대기 중인 경우 미선발 기준입니다. 과거 거래를 실제
+            집 위치로 가정하지 않아요.
+          </small>
+          {candidates ?? (
+            <small>등교일과 자취 후보를 저장하면 경로 조건으로 비교할 수 있어요.</small>
+          )}
+        </Fold>
         {draft.minSqm > draft.maxSqm && <small>수정 중 · 이전 조건으로 보고 있어요.</small>}
       </div>
       {loading && (

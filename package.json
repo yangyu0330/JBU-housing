@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:providers": "playwright test --config=playwright.providers.config.ts",
     "data:check": "python scripts/prepare_data.py --check",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" tests e2e \"*.config.{ts,mts,mjs}\"",
     "lint": "eslint .",

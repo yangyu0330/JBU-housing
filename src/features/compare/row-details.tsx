@@ -14,6 +14,7 @@ import type {
 import { dateLabel, duration, month, shortWon, won } from "@/lib/format";
 import { type Change, legLabel, roomLabel } from "./model";
 import { lineLabel } from "./results-format";
+import { RouteButton } from "@/features/mobility/route-button";
 
 export type RoomActions = {
   openRoom: (room: RentalChoice, copy?: boolean) => void;
@@ -129,19 +130,36 @@ export function RowDetails({
         </div>
       ))}
       {homeOnly && input.home && (
-        <div className="fields">
-          <Numeric
-            label="본가 왕복비"
-            value={input.home.dailyKrw}
-            onValue={(v) => change((w) => (w.input.home!.dailyKrw = v))}
+        <>
+          {!input.home.journey && (
+            <div className="fields">
+              <Numeric
+                label="본가 왕복비"
+                value={input.home.dailyKrw}
+                onValue={(v) => change((w) => (w.input.home!.dailyKrw = v))}
+              />
+              <Numeric
+                label="본가 왕복 시간"
+                unit="min"
+                value={input.home.dailyMin}
+                onValue={(v) => change((w) => (w.input.home!.dailyMin = v))}
+              />
+            </div>
+          )}
+          <RouteButton
+            targets={[
+              {
+                label: "본가",
+                id: "home",
+                route: input.home,
+                apply: (journey) =>
+                  change((w) => {
+                    w.input.home!.journey = journey;
+                  }),
+              },
+            ]}
           />
-          <Numeric
-            label="본가 왕복 시간"
-            unit="min"
-            value={input.home.dailyMin}
-            onValue={(v) => change((w) => (w.input.home!.dailyMin = v))}
-          />
-        </div>
+        </>
       )}
       {dormOnly && input.dorm && (
         <Numeric
@@ -214,19 +232,34 @@ export function RowDetails({
               보증금 {shortWon(room.depositKrw)} · 월세 {shortWon(room.rentKrw)} · 관리비·공과금{" "}
               {shortWon(bills)}
             </p>
-            <div className="fields">
-              <Numeric
-                label={name + " 왕복비"}
-                value={room.dailyKrw}
-                onValue={(v) => price("dailyKrw", v)}
-              />
-              <Numeric
-                label={name + " 왕복 시간"}
-                unit="min"
-                value={room.dailyMin}
-                onValue={(v) => price("dailyMin", v)}
-              />
-            </div>
+            {!room.journey && (
+              <div className="fields">
+                <Numeric
+                  label={name + " 왕복비"}
+                  value={room.dailyKrw}
+                  onValue={(v) => price("dailyKrw", v)}
+                />
+                <Numeric
+                  label={name + " 왕복 시간"}
+                  unit="min"
+                  value={room.dailyMin}
+                  onValue={(v) => price("dailyMin", v)}
+                />
+              </div>
+            )}
+            <RouteButton
+              targets={[
+                {
+                  label: name,
+                  id: room.id,
+                  route: room,
+                  apply: (journey) =>
+                    change((w) => {
+                      w.input.rent.choices.find((r) => r.id === room.id)!.journey = journey;
+                    }),
+                },
+              ]}
+            />
             {ledger && (
               <Fold
                 title="월별 납부 내역"

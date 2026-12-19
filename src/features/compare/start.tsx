@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   BookOpen,
+  BusFront,
   CalendarDays,
   ChevronRight,
   GraduationCap,
@@ -14,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { Campus } from "./campus";
+import { schoolUrl, campusPoint } from "@/config/shuttles";
 import { asOf, demoInput, rules, snapshotId, sources } from "@/config";
 import { attendance, weekdays } from "@/domain/calendar";
 import { dateLabel, shortWon } from "@/lib/format";
@@ -123,7 +125,7 @@ export function Start({
           </Button>
           <small>
             <LockKeyhole />
-            입력은 이 탭에만 남고 새로고침하면 사라져요.
+            비교 조건은 새로고침하면 사라져요.
           </small>
         </div>
       </div>
@@ -235,6 +237,30 @@ export function Sources({
           <small className="block mt-2">
             {asOf} 수집 · {snapshotId}
           </small>
+        </section>
+        <section>
+          <h3>
+            <BusFront />
+            경로와 셔틀
+          </h3>
+          <p>
+            편도 경로는 등교와 하교를 따로 정해요. 2026년 2학기 셔틀표는 참고용이고, 직접 넣은
+            예상편은 운행이 확정되지 않았어요. 시간 가치는 공통 부담을 포함한 연간 현금지출에 더해
+            별도로 비교합니다.
+          </p>
+          <p>
+            위치와 비교 조건은 이 탭에서만 사용해요. 장소 검색을 누르면 검색어를 카카오에, 경로
+            조회를 누르면 두 지점의 좌표를 ODsay에 전송해요. 예상 시간과 실제 운임은 다를 수 있어요.
+          </p>
+          <p>
+            <a target="_blank" rel="noreferrer" href={schoolUrl}>
+              학교 통학버스 운행 안내
+            </a>{" "}
+            ·{" "}
+            <a target="_blank" rel="noreferrer" href={campusPoint.sourceUrl}>
+              학교 앞 정류장 기준점
+            </a>
+          </p>
         </section>
         <section>
           <h3>

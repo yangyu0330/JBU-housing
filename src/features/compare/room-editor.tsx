@@ -21,6 +21,7 @@ import {
 import { Billing, Spans } from "./billing";
 import { Extras, InheritedCost, MoreCosts } from "./cost-fields";
 import { RouteFields } from "./route-fields";
+import { ApplicableDates } from "@/features/mobility/route-button";
 
 export type RoomDraft = {
   room: RentalChoice;
@@ -301,7 +302,11 @@ export function RoomEditor({
             <Route />
             등하교 경로
           </h3>
-          <RouteFields route={room} label="자취방" update={(route) => patch(route)} />
+          <ApplicableDates
+            value={ledger ? assigned.filter((d) => !ledger.uncoveredDates.includes(d)) : undefined}
+          >
+            <RouteFields route={room} label="자취방" update={(route) => patch(route)} />
+          </ApplicableDates>
           {gaps > 0 && (
             <div className="inset stack">
               <p>
@@ -323,11 +328,13 @@ export function RoomEditor({
                 }
               />
               {room.gapTrip && room.gapTrip !== "home" && (
-                <RouteFields
-                  route={room.gapTrip}
-                  label="계약 밖"
-                  update={(gapTrip) => patch({ gapTrip })}
-                />
+                <ApplicableDates value={ledger?.uncoveredDates}>
+                  <RouteFields
+                    route={room.gapTrip}
+                    label="계약 밖"
+                    update={(gapTrip) => patch({ gapTrip })}
+                  />
+                </ApplicableDates>
               )}
             </div>
           )}

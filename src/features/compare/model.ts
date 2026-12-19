@@ -87,7 +87,9 @@ export function usesRooms(w: Snapshot) {
 export const usesHomeRoute = (r?: RouteInput | { overrides?: RouteInput["overrides"] }) =>
   r?.overrides?.some((o) => o.use === "home");
 export function usesHome(w: Snapshot) {
-  const input = selectedInput(w);
+  return hasHomeRoute(selectedInput(w));
+}
+export function hasHomeRoute(input: ComparisonInput) {
   return input.plans.some((p) =>
     p.terms.some((leg, i) =>
       allStays(leg, input, i).some((l) => {

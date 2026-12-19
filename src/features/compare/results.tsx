@@ -22,12 +22,14 @@ import { sum } from "@/domain/amounts";
 import { scenarios } from "@/domain/plans";
 import type { Area, ComparisonInput, CostRow, DormTerm, Filtered, Result } from "@/domain/types";
 import { cn, dayRange, duration, particle, shortWon, spokenWon, won } from "@/lib/format";
-import { type Change, roomLabel, rowName } from "./model";
+import { type Change, roomLabel, rowName, allStays, hasHomeRoute } from "./model";
 import { Weekdays } from "./schedule";
 import { GraphPanel, PairPanel, TermPanel } from "./analysis-panels";
 import { type RoomActions, RowDetails } from "./row-details";
 import { lineLabel, missing, omittedText, planLabel, primaryRoom, summary } from "./results-format";
 import { Shuttle } from "./campus";
+import { Analysis, type Preferences } from "@/features/mobility/analysis";
+import { RouteButton, type Target } from "@/features/mobility/route-button";
 
 type Actions = RoomActions & {
   edit: () => void;
@@ -37,6 +39,7 @@ type Actions = RoomActions & {
   info: () => void;
 };
 type Props = Actions & {
+  preferences: Preferences;
   input: ComparisonInput;
   areas: Area[];
   calculation: Result;
@@ -51,13 +54,43 @@ const statusChoices = [
 ] as const;
 function QuickConditions({
   input,
+  areas,
   change,
   edit,
   explore,
   add,
-}: Pick<Props, "input" | "change" | "edit" | "explore" | "add">) {
+}: Pick<Props, "input" | "areas" | "change" | "edit" | "explore" | "add">) {
   const involved = terms.filter((t) => input.plans.some((p) => p.terms[t - 1].kind === "dorm"));
   const dorm = input.dorm;
+  const targets: Target[] = [];
+  const used = new Set(
+    input.plans
+      .flatMap((p) => p.terms.flatMap((leg, i) => allStays(leg, input, i)))
+      .map((leg) => (leg.kind === "rent" ? leg.roomId : leg.kind)),
+  );
+  if (input.home && hasHomeRoute(input)) {
+    targets.push({
+      id: "home",
+      label: "본가 통학",
+      route: input.home,
+      apply: (journey) =>
+        change((w) => {
+          w.input.home!.journey = journey;
+        }),
+    });
+  }
+  for (const room of input.rent.choices) {
+    if (!used.has(room.id)) continue;
+    targets.push({
+      id: room.id,
+      label: roomLabel(room, areas) + " · " + shortWon(room.rentKrw),
+      route: room,
+      apply: (journey) =>
+        change((w) => {
+          w.input.rent.choices.find((r) => r.id === room.id)!.journey = journey;
+        }),
+    });
+  }
   return (
     <section className="card stack quick">
       <div className="row">
@@ -69,6 +102,7 @@ function QuickConditions({
         </Button>
       </div>
       <Weekdays schedule={input.schedule} change={change} short />
+      <RouteButton quick targets={targets} />
       {involved.length > 0 && dorm && (
         <>
           <div className="rule-line" />
@@ -146,6 +180,7 @@ export function Results({
   input,
   areas,
   calculation,
+  preferences,
   filtered,
   loading,
   error,
@@ -267,7 +302,7 @@ export function Results({
         </section>
       )}
       <div className="result-layout">
-        <QuickConditions input={input} {...actions} />
+        <QuickConditions input={input} areas={areas} {...actions} />
         <div className="stack result-main">
           <section className="card cost-table">
             <div className="table-heading">
@@ -297,6 +332,9 @@ export function Results({
                       <RowBadge row={row} />
                       <span>
                         <strong>{name(row)}</strong>
+                        {!!row.mobility?.estimatedRides && (
+                          <small>예상 셔틀 {row.mobility.estimatedRides}회</small>
+                        )}
                         {best && (
                           <small>
                             <Coins />
@@ -408,6 +446,14 @@ export function Results({
                 </div>
               ))}
             </section>
+          )}
+          {rows.length > 0 && (
+            <Analysis
+              rows={rows}
+              name={name}
+              preferences={preferences}
+              common={sum(common.map((b) => b.krw))}
+            />
           )}
           {dormGraph && <GraphPanel graph={dormGraph} days={days} />}
           {showGraphFallback && <TermPanel rows={rows} name={name} />}
