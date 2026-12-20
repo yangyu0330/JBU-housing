@@ -19,7 +19,7 @@ const rules = {
   week: "보이는 일정만 한 칸씩 추출한다. 월=1, 일=7이다. 시각은 자정부터의 분이다. 예를 들어 수요일 오전 10시 10분부터 오후 1시까지는 weekday 3, startMin 610, endMin 780이다. 별개 수업 사이 빈칸을 합치지 않는다. 아르바이트와 교내 근로는 shift, 수업은 class다. 다음 날이 분명할 때만 nextDay를 true로 한다. 판독하기 어려우면 해당 값은 null, issue는 time이다. evidence에는 요일과 시각만 쓴다. 잘린 부분은 만들지 않는다.",
   ask: "선택된 focus를 한국어로 공손하게 확인할 짧은 의문문 한 문장만 만든다. 질문은 물음표 하나로 끝낸다. 금액, 숫자, 주소, 링크, 조건, 추천은 쓰지 않는다. 인터넷은 요금의 포함 여부, 책상은 입주 후 제공 여부, 관리비는 총액, 창문은 유무, 왕복비는 하루 왕복을 묻는다.",
   answer:
-    "focus에 관한 최종 정정 내용 하나만 뽑는다. excerpt에 대상과 단위와 청구 범위가 함께 있는 원문 문장 전체를 정확히 복사한다. 이전에 취소된 말을 포함하지 않는다. 명시된 금액이 있으면 claim은 항상 priced이며 금액은 원 단위 정수다. 별도인데 액수가 없을 때만 separate다. 인터넷이 관리비에 포함되면 included, amountKrw는 null이다. 입주자에게 제공된다고 말한 책상만 provided, 보이기만 한 책상은 present다. 책상은 학생 본인이 산다고 명시한 경우에만 priced, person, once로 쓴다. 방 전체 요금은 room, 1인 부담은 person이다. 주차 요금 등 다른 대상과 섞이면 unknown이다. 충돌이나 단위 미상은 issue에 표시한다.",
+    "focus에 관한 최종 답변 하나만 뽑는다. 앞서 한 말을 명시적으로 번복한 경우에만 correction을 true로 쓴다. 일반 답변은 false다. excerpt에 대상과 단위와 청구 범위가 함께 있는 원문 문장 전체를 정확히 복사한다. 이전에 취소된 말을 포함하지 않는다. 명시된 금액이 있으면 claim은 항상 priced이며 금액은 원 단위 정수다. 별도인데 액수가 없을 때만 separate다. 인터넷이 관리비에 포함되면 included, amountKrw는 null이다. 입주자에게 제공된다고 말한 책상만 provided, 보이기만 한 책상은 present다. 책상은 학생 본인이 산다고 명시한 경우에만 priced, person, once로 쓴다. 방 전체 요금은 room, 1인 부담은 person이다. 주차 요금 등 다른 대상과 섞이면 unknown이다. 충돌이나 단위 미상은 issue에 표시한다.",
 };
 async function cleanImage(uri: string) {
   const [head, body] = uri.split(",");
@@ -320,6 +320,12 @@ function verifyDraft(p: AiPreview, req: DraftRequest) {
     fragment = d.excerpt;
   if (!fragment || !raw.includes(fragment) || !noun.test(fragment) || fragment.length > 240)
     throw new AiFailure("NO_EVIDENCE");
+  const prefix = raw.slice(0, raw.lastIndexOf(fragment)).trim();
+  // A model may call any final answer a correction. A prior retraction must
+  // be present in the original, separate from the supporting sentence.
+  d.correction = /정정|잘못\s*(?:말|알|했)|취소|아니(?:[,，\s]|라|고|에요|예요)|다시\s*말씀/.test(
+    prefix,
+  );
   const later = raw.slice(raw.lastIndexOf(fragment) + fragment.length);
   // A final, explicit inclusion statement needs neither a price unit nor a billing scope.
   // Never let an earlier parking fee become the Internet price.
@@ -391,7 +397,6 @@ function verifyDraft(p: AiPreview, req: DraftRequest) {
       throw new AiFailure("NEEDS_REVIEW");
     d.claim = "priced";
   } else if (d.claim === "included") {
-    const prefix = raw.slice(0, raw.lastIndexOf(fragment)).trim();
     // Keep the final correction in the parking-fee example, but reject a quote
     // that starts inside a sentence (e.g. "첫 달만 인터넷은 관리비에 포함돼요").
     if (

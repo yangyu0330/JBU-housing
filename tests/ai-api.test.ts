@@ -458,6 +458,11 @@ describe("응답 구조와 증거", () => {
     });
     expect(r.draft).toMatchObject({ basis: "unknown" });
   });
+  it("일반 답변을 정정이라고 오인하지 않고 실제 번복은 원문에서 확인한다", () => {
+    for (const ex of [extra, desk])
+      expect(preview(ex, { correction: true }).draft).toMatchObject({ correction: false });
+    expect(preview(correction, { correction: false }).draft).toMatchObject({ correction: true });
+  });
   it("정정 이후 명시적 포함만 추가액 0원 후보", () => {
     const included = preview(correction, { issue: "unit", excerpt: "인터넷은 관리비에 포함돼요." });
     if (included.task !== "answer") throw Error();
