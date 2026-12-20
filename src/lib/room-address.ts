@@ -3,7 +3,6 @@ import { district, type District } from "./housing-market";
 import { defaultRouteView, type RouteView } from "./route-offers";
 
 export const homeTitle = "집부대 · 중부대 주거비 비교";
-export const routeTitle = "033번·85번 노선 매물 · 집부대";
 export type Neighborhood = {
   area: District;
   view: "route" | "market" | "facilities" | "links";
@@ -11,6 +10,10 @@ export type Neighborhood = {
   bound?: Bound;
 };
 export const defaultNearby: Neighborhood = { area: "화정동", view: "route" };
+
+export function roomTitle(nearby?: Neighborhood) {
+  return nearby ? nearby.area + " 동네별로 찾기 · 집부대" : "033번·85번 노선 매물 · 집부대";
+}
 
 export function roomSearch(params: Record<string, string | string[] | undefined>): {
   startNearBus: RouteView;

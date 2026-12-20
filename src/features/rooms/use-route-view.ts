@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { busAreas, linesFor } from "@/lib/campus-buses";
 import { defaultRouteView, type RouteView } from "@/lib/route-offers";
-import { homeTitle, roomAddress, routeTitle, type Neighborhood } from "@/lib/room-address";
+import { homeTitle, roomAddress, roomTitle, type Neighborhood } from "@/lib/room-address";
 import type { BoardTab } from "./room-board";
 
 const cacheKey = "jbu:route-budget:v1";
@@ -23,7 +23,7 @@ const cached = z.object({
 function updateAddress(view: RouteView | null, nearby?: Neighborhood) {
   const url = roomAddress(new URL(window.location.href), view, nearby);
   if (url.href !== window.location.href) window.history.replaceState(null, "", url.href);
-  document.title = nearby ? nearby.area + " 동네별로 찾기 · 집부대" : view ? routeTitle : homeTitle;
+  document.title = view ? roomTitle(nearby) : homeTitle;
   // Only the current tab remembers budgets and the search that led to this neighborhood.
   try {
     if (view && (nearby || view.deposit !== null || view.rent !== null)) {

@@ -510,17 +510,21 @@ test("운영 점검 · 동네 검색 새로고침과 노선 복귀를 분리하�
     line: "033",
     bound: "from",
   });
-  await page.reload();
+  const response = await page.reload();
+  expect(await response?.text()).toContain("<title>삼송동 동네별로 찾기 · 집부대</title>");
   await expect(button(d, "동네별로 찾기")).toHaveAttribute("aria-pressed", "true");
   await expect(field(d, "방을 찾을 동네")).toHaveValue("삼송동");
   await expect(button(d, "하교")).toHaveAttribute("aria-pressed", "true");
   await expect(d.locator(".bus-panel")).toContainText("033번");
+  await expect(page).toHaveTitle("삼송동 동네별로 찾기 · 집부대");
   await click(d, "매물 찾기");
   await expect(page).toHaveURL(/view=links/);
   await page.reload();
   await expect(button(d, "매물 찾기")).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveTitle("삼송동 동네별로 찾기 · 집부대");
   await click(d, "노선 매물");
   await expect(button(d, "85번")).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveTitle("033번·85번 노선 매물 · 집부대");
   await expect(button(d, "600m로 좁히기")).toBeVisible();
   await click(d, "조건 적용");
   await expect(field(d, "노선 매물 월세 상한")).toHaveValue("70");
