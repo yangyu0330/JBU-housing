@@ -26,6 +26,8 @@ export function useCapabilities() {
 export type Providers = ReturnType<typeof useCapabilities>;
 const messages: Record<ErrorCode, string> = {
   INVALID_INPUT: "검색어와 위치 형식을 확인해 주세요.",
+  REQUEST_TIMEOUT: "요청 시간이 초과됐어요. 입력값을 유지했으니 다시 시도해 주세요.",
+  TOO_LARGE: "보내는 정보가 너무 커요. 검색어와 위치를 확인해 주세요.",
   UNSUPPORTED_ROUTE:
     "이 구간은 도시 내 길찾기로 조회할 수 없어요. 요금과 시간을 직접 입력해 주세요.",
   RATE_LIMITED: "조회 한도에 도달했어요. 잠시 후 직접 다시 시도하거나 수동으로 입력해 주세요.",

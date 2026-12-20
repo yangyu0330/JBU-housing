@@ -159,6 +159,27 @@
               }
             }
           },
+          "408": {
+            "description": "REQUEST_TIMEOUT",
+            "headers": {
+              "Cache-Control": {
+                "description": "저장 금지",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "409": {
             "description": "DUPLICATE_REQUEST",
             "headers": {
@@ -431,6 +452,27 @@
           },
           "403": {
             "description": "FORBIDDEN",
+            "headers": {
+              "Cache-Control": {
+                "description": "저장 금지",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "REQUEST_TIMEOUT",
             "headers": {
               "Cache-Control": {
                 "description": "저장 금지",
@@ -1440,6 +1482,7 @@
                   "INVALID_INPUT",
                   "SESSION_REQUIRED",
                   "FORBIDDEN",
+                  "REQUEST_TIMEOUT",
                   "DUPLICATE_REQUEST",
                   "TOO_LARGE",
                   "UNSUPPORTED_MEDIA",

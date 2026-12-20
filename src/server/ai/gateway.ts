@@ -1,10 +1,12 @@
 import { randomBytes } from "node:crypto";
 import type { ZodType } from "zod";
 import { disabledAi, type AiErrorCode, type DraftRequest, type VisitRequest } from "@/lib/ai";
+import { BodyFailure, discard, jsonMedia, readJson } from "../limited-json";
 import { reply } from "../route-api";
 
 const status = {
   INVALID_INPUT: 400,
+  REQUEST_TIMEOUT: 408,
   SESSION_REQUIRED: 401,
   FORBIDDEN: 403,
   DUPLICATE_REQUEST: 409,
@@ -32,7 +34,13 @@ function failure(code: AiErrorCode) {
     {
       error: {
         code,
-        retryable: ["RATE_LIMITED", "UNAVAILABLE", "UPSTREAM_TIMEOUT", "INCOMPLETE"].includes(code),
+        retryable: [
+          "REQUEST_TIMEOUT",
+          "RATE_LIMITED",
+          "UNAVAILABLE",
+          "UPSTREAM_TIMEOUT",
+          "INCOMPLETE",
+        ].includes(code),
       },
     },
     status[code],
@@ -160,34 +168,6 @@ function reserve(s: Session, pool: Limits, now: number, req: DraftRequest | Visi
   }
 }
 
-async function readBody(req: Request, max: number) {
-  if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json")
-    throw new AiFailure("UNSUPPORTED_MEDIA");
-  if (Number(req.headers.get("content-length")) > max) throw new AiFailure("TOO_LARGE");
-  const reader = req.body?.getReader();
-  if (!reader) throw new AiFailure("INVALID_INPUT");
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > max) {
-        void reader.cancel().catch(() => {});
-        throw new AiFailure("TOO_LARGE");
-      }
-      chunks.push(value);
-    }
-    return JSON.parse(
-      new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)),
-    ) as unknown;
-  } catch (e) {
-    throw e instanceof AiFailure ? e : new AiFailure("INVALID_INPUT");
-  } finally {
-    reader.releaseLock();
-  }
-}
 export type ProviderContext = { key: string; signal: AbortSignal };
 export async function handle<T extends DraftRequest | VisitRequest>(
   request: Request,
@@ -203,14 +183,17 @@ export async function handle<T extends DraftRequest | VisitRequest>(
   const timer = AbortSignal.timeout(live ? 20000 : 32000);
   const signal = AbortSignal.any([request.signal, timer]);
   try {
-    const input = schema.safeParse(await readBody(request, live ? 90_000 : 1_405_000));
+    if (!jsonMedia(request)) throw new AiFailure("UNSUPPORTED_MEDIA");
+    const input = schema.safeParse(
+      await readJson(request, live ? 90_000 : 1_405_000, signal, 10000),
+    );
     if (!input.success) throw new AiFailure("INVALID_INPUT");
     signal.throwIfAborted();
     reserve(c.session, c.pool, Date.now(), input.data);
     return reply(await run(input.data, { key: c.key, signal }), live ? 201 : 200);
   } catch (e) {
     if (signal.aborted) return failure("UPSTREAM_TIMEOUT");
-    return failure(e instanceof AiFailure ? e.code : "UNAVAILABLE");
+    return failure(e instanceof AiFailure || e instanceof BodyFailure ? e.code : "UNAVAILABLE");
   }
 }
 export async function openai(
@@ -226,11 +209,12 @@ export async function openai(
     cache: "no-store",
     redirect: "error",
   });
+  if (!res.ok) discard(res);
   if (res.status === 429) throw new AiFailure("RATE_LIMITED");
   if (res.status === 401 || res.status === 403 || res.status >= 500)
     throw new AiFailure("UNAVAILABLE");
   if (!res.ok) throw new AiFailure("UPSTREAM_INVALID");
-  return res.json().catch(() => {
+  return readJson(res, 1_048_576, signal, 8000).catch(() => {
     throw new AiFailure("UPSTREAM_INVALID");
-  }) as Promise<unknown>;
+  });
 }

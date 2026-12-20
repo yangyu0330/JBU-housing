@@ -1,3 +1,4 @@
+import { BodyFailure, discard, jsonMedia, readJson } from "./limited-json";
 import { z } from "zod";
 import { errorCodes, type ErrorCode } from "@/lib/route-api";
 
@@ -6,7 +7,12 @@ export function reply(body: unknown, status = 200) {
 }
 function failure(code: ErrorCode) {
   return reply(
-    { error: { code, retryable: code === "UPSTREAM_TIMEOUT" || code === "UPSTREAM_INVALID" } },
+    {
+      error: {
+        code,
+        retryable: ["UPSTREAM_TIMEOUT", "UPSTREAM_INVALID", "REQUEST_TIMEOUT"].includes(code),
+      },
+    },
     errorCodes[code],
   );
 }
@@ -23,9 +29,14 @@ export async function lookup<I, O>(
   key: string | undefined,
   provider: (input: I, key: string) => Provider<O>,
 ) {
-  const type = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
-  if (type !== "application/json") return failure("INVALID_INPUT");
-  const input = schema.safeParse(await request.json().catch(() => null));
+  if (!jsonMedia(request)) return failure("INVALID_INPUT");
+  let raw: unknown;
+  try {
+    raw = await readJson(request, 4096, request.signal, 3000);
+  } catch (error) {
+    return failure(error instanceof BodyFailure ? error.code : "INVALID_INPUT");
+  }
+  const input = schema.safeParse(raw);
   if (!input.success) return failure("INVALID_INPUT");
   if (!key?.trim()) return failure("NOT_CONFIGURED");
 
@@ -35,9 +46,11 @@ export async function lookup<I, O>(
   try {
     const { url, headers, read } = provider(input.data, key.trim());
     const response = await fetch(url, { headers, cache: "no-store", redirect: "error", signal });
-    if (response.status === 429) return failure("RATE_LIMITED");
-    if (!response.ok) return failure("UPSTREAM_INVALID");
-    const items = read(await response.json());
+    if (!response.ok) {
+      discard(response);
+      return failure(response.status === 429 ? "RATE_LIMITED" : "UPSTREAM_INVALID");
+    }
+    const items = read(await readJson(response, 2_000_000, signal));
     return Array.isArray(items) ? reply({ items }) : failure(items);
   } catch {
     // Provider errors and fetch exceptions can include the full URL, query or key.

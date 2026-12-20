@@ -188,6 +188,7 @@ export function hasPrivateText(value: string) {
 }
 export const errorMessages = {
   INVALID_INPUT: "입력을 확인해 주세요. 학번·연락처·상세 주소·링크는 빼 주세요.",
+  REQUEST_TIMEOUT: "전송이 지연돼 요청을 중단했어요. 연결 상태와 자료 크기를 확인해 주세요.",
   SESSION_REQUIRED: "세션을 새로 확인하고 있어요. 쿠키를 허용한 뒤 다시 눌러 주세요.",
   FORBIDDEN: "이 주소에서는 AI 연결이 허용되지 않아요. 직접 입력할 수 있어요.",
   DUPLICATE_REQUEST: "이미 처리한 요청이에요. 다시 확인해 주세요.",

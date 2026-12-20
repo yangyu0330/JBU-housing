@@ -23,6 +23,8 @@ export type RouteOption = z.infer<typeof routeOption>;
 export type Capabilities = z.infer<typeof capabilities>;
 export const errorCodes = {
   INVALID_INPUT: 400,
+  REQUEST_TIMEOUT: 408,
+  TOO_LARGE: 413,
   UNSUPPORTED_ROUTE: 422,
   RATE_LIMITED: 429,
   UPSTREAM_INVALID: 502,
