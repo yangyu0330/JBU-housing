@@ -1,3 +1,4 @@
+import { leaseDuration, variableCharge } from "@/lib/lease-terms";
 import { load } from "cheerio/slim";
 import robotsParser from "robots-parser";
 import { z } from "zod";
@@ -83,7 +84,10 @@ export function readOptions(text: string): AdvertisedPrice[] {
     /보증금\s*[:：]?\s*(\d{1,3}(?:,\d{3})+|\d{1,6})\s*만\s*원?\s*[,/·+|]?\s*월세\s*[:：]?\s*(\d{1,4}(?:\.\d{1,2})?)\s*만(?:[ \t]*원|(?![ \t]*원))(?![ \t]*(?:[~～∼–—+-]|부터|이상|이하|대|또는|\d))[ \t]*(?:\(([^()\n]{1,18})\))?/gu,
   );
   const prices = new Map<string, AdvertisedPrice>();
-  for (const [, deposit, rent, label] of matches) {
+  for (const match of matches) {
+    const [raw, deposit, rent, label] = match;
+    const end = match.index + raw.split("(")[0].length;
+    if (variableCharge(text, match.index, end)) continue;
     const item = advertisedPrice.safeParse({
       depositKrw: Number(deposit.replaceAll(",", "")) * 10000,
       rentKrw: Math.round(Number(rent) * 10000),
@@ -121,12 +125,7 @@ export function parsePost(html: string, item: Item): Parsed | null {
   const location = locations.find((l) => text.includes(l)) ?? "고양";
   const type = buildingTypes.find((t) => text.includes(t)) ?? "자취방";
   const options = readOptions(body);
-  const terms = Array.from(
-    text.matchAll(
-      /계약\s*기간\s*[:：]?\s*(\d{1,2})\s*(개월|년)(?!\s*(?:이상|이하|부터|[~～\-+]|또는|\/))/gu,
-    ),
-    (m) => Number(m[1]) * (m[2] === "년" ? 12 : 1),
-  );
+  const { months } = leaseDuration(text);
   const data: RoomPost = {
     id: item.id,
     posted: item.posted,
@@ -135,7 +134,7 @@ export function parsePost(html: string, item: Item): Parsed | null {
     loft: text.includes("복층") && !/복층(?:이|은|이란)?\s*(?:아니|아님|없|불가)/.test(text),
     options,
     earlier: [],
-    ...(terms.length === 1 && terms[0] > 0 && terms[0] <= 120 ? { termMonths: terms[0] } : {}),
+    ...(months ? { termMonths: months } : {}),
   };
   // Keep different terms and window options separate when grouping reposts.
   // The address and original text stay in this crawl and never reach storage.

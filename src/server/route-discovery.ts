@@ -1,4 +1,5 @@
 import { load } from "cheerio/slim";
+import { variableCharge } from "@/lib/lease-terms";
 import { z } from "zod";
 import records from "@/config/gosiwon.json";
 import { isBusArea, type BusArea } from "@/lib/campus-buses";
@@ -104,6 +105,7 @@ const adSchema = z.object({
   url: z.string(),
   datePosted: dateString,
   dateModified: dateString,
+  description: z.string().optional(),
   offers: z.object({
     url: z.string(),
     availability: z.string(),
@@ -131,7 +133,7 @@ const adSchema = z.object({
 export function wishesOffer(html: string, id: string, now: number): RouteOffer | null {
   const $ = load(html);
   const title = compact($("title").text());
-  const heading = compact($("h1").first().text());
+  const heading = compact($("h1").first().text()).normalize("NFKC");
   if (/거래\s*완료|비공개|삭제된 매물|종료된 매물|매물이 없습니다/.test(title + " " + heading))
     return null;
   const ads = $('script[type="application/ld+json"]')
@@ -142,7 +144,7 @@ export function wishesOffer(html: string, id: string, now: number): RouteOffer |
     );
   if (ads.length !== 1) throw new Error("missing listing metadata");
   const expected = offerUrl({ source: "wishes", id });
-  const { offers, about, url, datePosted, dateModified } = adSchema.parse(ads[0]);
+  const { offers, about, url, datePosted, dateModified, description } = adSchema.parse(ads[0]);
   if (expected !== url || offers.url !== expected) throw new Error("identity");
   if (offers.availability !== "https://schema.org/InStock") {
     if (
@@ -161,6 +163,8 @@ export function wishesOffer(html: string, id: string, now: number): RouteOffer |
     !area ||
     !isBusArea(area) ||
     !heading.split(" ").includes(area) ||
+    differentDistrict(heading, area) ||
+    differentDistrict(about.address.streetAddress, area) ||
     heading.split(" ").some((token) => isBusArea(token) && token !== area) ||
     !kind ||
     !heading.includes("월세") ||
@@ -190,8 +194,24 @@ export function wishesOffer(html: string, id: string, now: number): RouteOffer |
   const pair = price && parsePricePair(price[1]);
   if (!pair || pair.depositKrw !== bond.price || pair.rentKrw !== monthly.price)
     throw new Error("conflicting prices");
+  // JSON-LD often gives only the introductory month. Do not extrapolate it.
+  if (!price || variableCharge(heading, price.index!, price.index! + price[0].length)) return null;
+  for (const text of [title, description ?? ""]) {
+    const other = text
+      .normalize("NFKC")
+      .match(/월\s*세\s*:?\s*([\d,]+(?:\.\d+)?\s*\/\s*[\d,]+(?:\.\d+)?)\s*만\s*원?/u);
+    if (other) {
+      const check = parsePricePair(other[1]);
+      if (
+        check?.depositKrw !== bond.price ||
+        check.rentKrw !== monthly.price ||
+        variableCharge(text.normalize("NFKC"), other.index!, other.index! + other[0].length)
+      )
+        return null;
+    }
+  }
   const rows = $("dt").filter((_, n) => compact($(n).text()) === "관리비");
-  const value = rows.length === 1 ? compact(rows.next("dd").text()) : "";
+  const value = rows.length === 1 ? compact(rows.next("dd").text()).normalize("NFKC") : "";
   const fee = value.match(/^(?:월\s*)?(?:평균\s*)?(\d{1,3}(?:\.\d{1,2})?)\s*만\s*원(?:\s*·|$)/);
   return routeOffer.parse({
     source: "wishes",
@@ -202,7 +222,8 @@ export function wishesOffer(html: string, id: string, now: number): RouteOffer |
     kind,
     depositKrw: bond.price,
     rentKrw: monthly.price,
-    feeKrw: fee ? Math.round(Number(fee[1]) * 10000) : null,
+    feeKrw:
+      fee && !variableCharge(value, 0, fee[0].length) ? Math.round(Number(fee[1]) * 10000) : null,
     trips: paths,
   });
 }
@@ -223,6 +244,15 @@ export function zalbangIds(html: string) {
   if (!count || Number(count[1].replaceAll(",", "")) !== ids.length)
     throw new Error("regional index");
   return ids;
+}
+
+// Named districts may follow a road address or appear inside parentheses.
+function differentDistrict(value: string, area: BusArea) {
+  const text = value.normalize("NFKC").replace(/[\u200b-\u200d\ufeff]/gu, "");
+  for (const match of text.matchAll(/(?:^|[^가-힣])([가-힣]{1,10}\d{0,2}동)(?=$|[^가-힣])/gu)) {
+    if (match[1] !== area) return true;
+  }
+  return false;
 }
 
 // A pointer only. No room text, price, photo, phone, address or source coordinates.
@@ -271,14 +301,21 @@ export function zalbangOffer(html: string, id: string, now: number): RouteOffer 
         .text(),
     );
   const kind = detail("유형");
-  const address = detail("주소");
+  const address = detail("주소")
+    .normalize("NFKC")
+    .replace(/[\u200b-\u200d\ufeff]/gu, "");
   const name = compact($("h1").first().prev("p").text());
   if (!address || !name || !kind) throw new Error("lodging details");
-  if (!/^경기(?:도)? 고양시 덕양구 /.test(address)) return null;
+  if (!/^경기(?:도)? 고양시 덕양구 /.test(address) || differentDistrict(address, area)) return null;
   const found = records.parcels.filter((p) => p.area === area && p.names.includes(name));
   if (found.length !== 1) return null;
-  const parcel = address.match(/덕양구 (\S+동) (\d+(?:-\d+)?)(?:번지|[ ,]|$)/);
-  if (parcel && (parcel[1] !== area || parcel[2].replace(/-0$/, "") !== found[0].lot)) return null;
+  const local = address.slice(address.indexOf("덕양구 ") + "덕양구 ".length);
+  if (!local.includes(area) && !/^[가-힣\d·.]+(?:로|길)\s*\d+/u.test(local)) return null;
+  for (const m of local.matchAll(
+    /(?:^|[^가-힣])([가-힣]{1,10}동)\s*(\d+(?:-\d+)?)(?=번지|[\s,.)]|$)/gu,
+  )) {
+    if (m[1] !== area || m[2].replace(/-0$/, "") !== found[0].lot) return null;
+  }
   const paths = trips(area, found[0]);
   if (!paths.length) return null;
   return routeOffer.parse({ source: "zalbang", id, area, kind, posted, updated, trips: paths });

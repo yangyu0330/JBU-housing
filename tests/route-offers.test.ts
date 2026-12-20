@@ -151,6 +151,35 @@ describe("노선별 공개 글 수집", () => {
     expect(listingLink(u + "/map/72?token=1")?.url).toBe(u + "/map/72");
     expect(listingLink(u + "/api/find")).toBeNull();
   });
+  it("첫 달 특가·시기별 관리비와 상세 정보의 가격 충돌을 고정비로 쓰지 않는다", () => {
+    for (const suffix of [
+      "첫 달만, 이후 52만원",
+      "6개월 뒤 10% 인상",
+      "첫 두 달은 반값",
+      "여름에만 3만원 할인",
+      "2인 사용 시 55만원",
+    ]) {
+      expect(
+        wishesOffer(detail().replaceAll("45만원", "45만원 " + suffix), "72", now),
+        suffix,
+      ).toBeNull();
+    }
+    expect(wishesOffer(detail().replace("private-test", "월세 1000/51만원"), "72", now)).toBeNull();
+    for (const suffix of [
+      "첫 달만, 이후 9만원",
+      "첫 학기에만 절반",
+      "2인 시 10만원",
+      "매년 5% 인상",
+    ]) {
+      expect(wishesOffer(detail().replace("청소 포함", suffix), "72", now), suffix).toMatchObject({
+        rentKrw: 450000,
+        feeKrw: null,
+      });
+    }
+    expect(
+      wishesOffer(detail().replace("청소 포함", "주차 1대 3만 원 별도"), "72", now),
+    ).toMatchObject({ feeKrw: 80000 });
+  });
   it("삼송동 경계 너머와 벽제동은 동 이름을 통과해도 양방향 좌표를 다시 검사한다", () => {
     for (const [area, line, seq] of [
       ["동산동", "033", 59],
@@ -203,6 +232,11 @@ describe("노선별 공개 글 수집", () => {
       lodgingHtml.replace("덕양구", "일산동구"),
       lodgingHtml.replace("화중로 76", "화정동 967-3번지"),
       lodgingHtml.replace("화중로 76", "행신동 970-1"),
+      lodgingHtml.replace("화중로 76", "행신동 시험용"),
+      lodgingHtml.replace("화중로 76", "가상로 51 (행신동)"),
+      lodgingHtml.replace("화중로 76", "행신동(가상건물)"),
+      lodgingHtml.replace("화중로 76", "화중로 76 (화정동 967-3)"),
+      lodgingHtml.replace("화중로 76", "위치미상"),
     ])
       expect(zalbangOffer(h, "54", now)).toBeNull();
     expect(matchOffer(lodging, { rent: 500000 })).toBe(false);
