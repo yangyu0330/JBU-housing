@@ -16,11 +16,13 @@ export function Launch({
   children,
   className,
   small = false,
+  disabled,
 }: {
   page: Page;
   children: ReactNode;
   className?: string;
   small?: boolean;
+  disabled?: boolean;
 }) {
   const actions = useContext(AssistLink);
   if (!actions) return null;
@@ -29,6 +31,7 @@ export function Launch({
     <Button
       size={small ? "sm" : "normal"}
       variant="secondary"
+      disabled={disabled}
       className={className}
       aria-haspopup="dialog"
       onClick={(event) => {

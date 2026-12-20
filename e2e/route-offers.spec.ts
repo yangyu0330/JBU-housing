@@ -73,6 +73,64 @@ async function open(page: Page) {
   return d;
 }
 
+test("첫 화면 · 스크립트가 늦어도 첫 선택으로 자취방 목록을 연다", async ({ page }) => {
+  await stub(page);
+  await page.route("**/api/route-offers", (r) => r.fulfill({ json: payload() }));
+  let release!: () => void;
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/_next/static/**", async (r) => {
+    if (r.request().resourceType() === "script") await blocked;
+    await r.continue().catch(() => {});
+  });
+  try {
+    await page.goto("/", { waitUntil: "commit" });
+    await expect(button(page, "내 조건으로 비교하기")).toBeDisabled();
+    await button(page, "최근 자취방 보기").click({ noWaitAfter: true });
+    await page.waitForURL((u) => u.pathname === "/rooms", { waitUntil: "commit" });
+  } finally {
+    release();
+  }
+  await expect(dialog(page).getByRole("article", { name: "고양동 원룸" })).toBeVisible();
+});
+
+test("노선 매물 · 잘못된 금액은 탭을 옮겨도 비교·알림 조건에 전달되지 않는다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const d = await open(page);
+  await click(d, "조건");
+  await fill(d, "노선 매물 월세 상한", "45");
+  await fill(d, "노선 매물 월세 상한", "25만");
+  await expect(button(d, "새 방 알림")).toBeDisabled();
+  await expect(d.getByRole("article")).toHaveCount(0);
+  await expect(d).not.toContainText("월세 45만 원 이하");
+  await click(d, "조건 수정");
+  await expect(field(d, "노선 매물 월세 상한")).toBeFocused();
+  await click(d, "학교 모집 글");
+  await click(d, "노선 매물");
+  await expect(field(d, "노선 매물 월세 상한")).toHaveValue("25만");
+  await fill(d, "노선 매물 보증금 상한", "200000");
+  await fill(d, "노선 매물 월세 상한", "25");
+  await expect(button(d, "새 방 알림")).toBeDisabled();
+  await expect(d).toContainText("100,000만 원 이하");
+  await click(d, "조건 초기화");
+  await expect(button(d, "이 방으로 비교")).toBeVisible();
+  await fill(d, "노선 매물 월세 상한", "25");
+  await expect(button(d, "이 방으로 비교")).toHaveCount(0);
+  await click(d, "새 방 알림");
+  await expect(field(d, "최대 월세")).toHaveValue("25");
+  await fill(d, "최대 월세", "2x");
+  await expect(button(d, "맞춤 알림 켜기")).toBeDisabled();
+  await expect(d).not.toContainText("현재 일치하는 글");
+  expect(await page.evaluate(() => localStorage.getItem("jbu.alerts.v1"))).toBeNull();
+  await fill(d, "최대 월세", "23");
+  await click(d, "맞춤 알림 켜기");
+  await expect(d).toContainText("새 소식 0건");
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem("jbu.alerts.v1")!).rules.rent),
+  ).toBe(230000);
+});
+
 test("노선 매물 · 주소 입력 없이 한 번에 비교하고 선택한 노선과 관리비가 이어진다", async ({
   page,
 }) => {

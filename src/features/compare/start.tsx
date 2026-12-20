@@ -13,6 +13,7 @@ import {
   School,
   Wallet,
 } from "lucide-react";
+import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Launch } from "../assist/launch";
 import { Modal } from "@/components/ui/dialog";
@@ -25,6 +26,15 @@ import { attendance, weekdays } from "@/domain/calendar";
 import { dateLabel, shortWon } from "@/lib/format";
 import { goyangBoard } from "@/lib/room-posts";
 import type { ComparisonInput, RentalData } from "@/domain/types";
+
+const noUpdates = () => () => {};
+function useInteractive() {
+  return useSyncExternalStore(
+    noUpdates,
+    () => true,
+    () => false,
+  );
+}
 
 export function Header({
   start,
@@ -39,12 +49,14 @@ export function Header({
   info: () => void;
   changed: boolean;
 }) {
+  const ready = useInteractive();
   return (
     <header className="header">
       <div className="wrap header-in">
         <button
           type="button"
           aria-label={start ? "집부대" : "집부대 처음부터"}
+          disabled={!ready}
           className="brand"
           onClick={reset}
         >
@@ -63,7 +75,13 @@ export function Header({
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={info} className={start ? "" : "hide-phone"}>
+          <Button
+            disabled={!ready}
+            variant="ghost"
+            size="sm"
+            onClick={info}
+            className={start ? "" : "hide-phone"}
+          >
             <BookOpen />
             계산 기준과 자료
           </Button>
@@ -92,6 +110,7 @@ export function Start({
   info: () => void;
   data: RentalData | null;
 }) {
+  const ready = useInteractive();
   const max = attendance({ weekdays, add: [], remove: [] }, rules).maxDays;
   const stats = [
     { icon: CalendarDays, name: "학사일정", value: "정규학기 평일 " + max + "일" },
@@ -126,31 +145,47 @@ export function Start({
           <Campus />
         </div>
         <div className="intro-actions">
-          <Button size="lg" onClick={() => begin(false)}>
+          <Button size="lg" disabled={!ready} onClick={() => begin(false)}>
             내 조건으로 비교하기 <ArrowRight />
           </Button>
-          <Button size="lg" variant="outline" onClick={showBoard} aria-haspopup="dialog">
-            <House /> 최근 자취방 보기
-          </Button>
-          <Launch page="areas" className="ai-start">
+          <form
+            className="contents"
+            method="get"
+            action="/rooms"
+            onSubmit={(event) => {
+              event.preventDefault();
+              showBoard();
+            }}
+          >
+            <Button size="lg" type="submit" variant="outline" aria-haspopup="dialog">
+              <House /> 최근 자취방 보기
+            </Button>
+          </form>
+          <Launch page="areas" className="ai-start" disabled={!ready}>
             AI로 자취방 고르기
           </Launch>
           <div className="intro-examples">
-            <Button size="sm" variant="ghost" onClick={() => begin(true)}>
+            <Button disabled={!ready} size="sm" variant="ghost" onClick={() => begin(true)}>
               <Play className="play" />주 4일 학생 예시 보기
             </Button>
-            <Button size="sm" variant="ghost" className="decision-start" onClick={decisionDemo}>
+            <Button
+              disabled={!ready}
+              size="sm"
+              variant="ghost"
+              className="decision-start"
+              onClick={decisionDemo}
+            >
               <Play />
               수강신청 전 주거 선택 예시
             </Button>
           </div>
           <small>
             <LockKeyhole />
-            비교 조건은 새로고침하면 사라져요.
+            {ready ? "비교 조건은 새로고침하면 사라져요." : "비교 기능을 준비하고 있어요."}
           </small>
         </div>
       </div>
-      <button type="button" className="stats" onClick={info}>
+      <button type="button" disabled={!ready} className="stats" onClick={info}>
         {stats.map(({ icon: Icon, name, value }) => (
           <span className="stat" key={name}>
             <i>

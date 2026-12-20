@@ -75,6 +75,8 @@ export function Numeric({
     people: "명",
   }[unit];
   const scale = unit === "man" ? 10000 : unit === "percent" || unit === "hours" ? 100 : 1;
+  const bound = (n: number) =>
+    (n / scale).toLocaleString("ko-KR", { maximumFractionDigits: 4 }) + unitText;
   const shown = value == null ? "" : String(value / scale);
   return (
     <label className={cn("field", className)}>
@@ -100,9 +102,9 @@ export function Numeric({
             try {
               const number = parseNumber(input.value, unit);
               if (number !== null && max !== undefined && number > max)
-                throw new Error(max.toLocaleString("ko-KR") + " 이하로 입력해 주세요.");
+                throw new Error(bound(max) + " 이하로 입력해 주세요.");
               if (number !== null && min !== undefined && number < min)
-                throw new Error(min + " 이상으로 입력해 주세요.");
+                throw new Error(bound(min) + " 이상으로 입력해 주세요.");
               if (number === null && required) error = label + " 입력이 필요해요.";
               onValue(number);
             } catch (e) {

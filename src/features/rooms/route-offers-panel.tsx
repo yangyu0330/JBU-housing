@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Bell, ChevronRight, ExternalLink, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { Button, Toggle } from "@/components/ui/button";
-import { Numeric, Select } from "@/components/ui/fields";
+import { Numeric, Select, validate } from "@/components/ui/fields";
 import type { RentalChoice } from "@/domain/types";
 import { shortWon } from "@/lib/format";
 import {
@@ -232,6 +232,8 @@ export function RouteOffersPanel({
   const [filters, apply] = useState<Filters>(empty);
   const [show, open] = useState(false);
   const [form, reset] = useState(0);
+  const [invalid, setInvalid] = useState(false);
+  const fields = useRef<HTMLDivElement>(null);
   const { data, observedAt = 0, failed, loading } = feed;
   const sources = data?.providers;
   const active = offerSources.filter(
@@ -246,7 +248,7 @@ export function RouteOffersPanel({
   const full = freshOffers(data?.stale ? undefined : sources, observedAt);
   const options = { ...filters, line };
   const radius = wide ? widerRadius : stopRadius;
-  const visible = full.filter((o) => matchOffer(o, options, radius));
+  const visible = invalid ? [] : full.filter((o) => matchOffer(o, options, radius));
   const extra = full.filter(
     (o) => matchOffer(o, options, widerRadius) && !matchOffer(o, options, stopRadius),
   ).length;
@@ -259,7 +261,7 @@ export function RouteOffersPanel({
     if (filters.area && next && !linesFor(filters.area).includes(next))
       apply({ ...filters, area: null });
   };
-  if (!visibleTab) return null;
+  // The parent hides inactive tabs. Keep draft fields mounted so invalid text survives a tab change.
   function card(item: RouteOffer) {
     return (
       <OfferCard
@@ -277,7 +279,14 @@ export function RouteOffersPanel({
       <div className="board-lead">
         <div className="row wrap-row">
           <h3>학교까지 버스 한 번에</h3>
-          <Button size="sm" variant="ghost" onClick={() => notify({ ...options, routeWide: wide })}>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={invalid}
+            onClick={() => {
+              if (validate(fields.current)) notify({ ...options, routeWide: wide });
+            }}
+          >
             <Bell /> 새 방 알림
           </Button>
         </div>
@@ -299,13 +308,20 @@ export function RouteOffersPanel({
           <Button
             variant={show || withFilters ? "secondary" : "outline"}
             aria-expanded={show}
-            onClick={() => open(!show)}
+            onClick={() => {
+              if (!show || validate(fields.current)) open(!show);
+            }}
           >
-            <SlidersHorizontal /> 조건{withFilters ? " 적용" : ""}
+            <SlidersHorizontal /> 조건{invalid ? " 수정" : withFilters ? " 적용" : ""}
           </Button>
         </div>
         <div hidden={!show}>
-          <div className="fields" key={form}>
+          <div
+            className="fields"
+            key={form}
+            ref={fields}
+            onChange={(e) => setInvalid(!!e.currentTarget.querySelector("input:invalid"))}
+          >
             <Select
               label="노선 주변 동네"
               options={[["", "전체"], ...areas.map((a) => [a, a] as const)]}
@@ -332,21 +348,28 @@ export function RouteOffersPanel({
           </div>
           <small>월세 상한에서 관리비는 빼요. 예산을 정하면 가격을 확인한 월세만 보여드려요.</small>
         </div>
-        {withFilters && (
+        {(invalid || withFilters) && (
           <div className="row wrap-row">
-            <small>
-              {[
-                filters.area,
-                filters.deposit !== null && "보증금 " + shortWon(filters.deposit) + " 이하",
-                filters.rent !== null && "월세 " + shortWon(filters.rent) + " 이하",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </small>
+            {invalid ? (
+              <small role="alert" className="error">
+                금액을 고치면 다시 비교하거나 새 방 알림을 설정할 수 있어요.
+              </small>
+            ) : (
+              <small>
+                {[
+                  filters.area,
+                  filters.deposit !== null && "보증금 " + shortWon(filters.deposit) + " 이하",
+                  filters.rent !== null && "월세 " + shortWon(filters.rent) + " 이하",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </small>
+            )}
             <Button
               size="sm"
               variant="ghost"
               onClick={() => {
+                setInvalid(false);
                 apply(empty);
                 reset((v) => v + 1);
               }}
@@ -358,7 +381,7 @@ export function RouteOffersPanel({
         <div className="row wrap-row route-radius">
           <small>등하교 모두 직선 {wide ? "1km" : "600m"} 이내</small>
           <Button size="sm" variant="outline" aria-pressed={wide} onClick={() => expand(!wide)}>
-            {wide ? "600m로 좁히기" : "1km로 넓히기" + (extra ? " +" + extra : "")}
+            {wide ? "600m로 좁히기" : "1km로 넓히기" + (!invalid && extra ? " +" + extra : "")}
           </Button>
         </div>
       </div>
@@ -379,7 +402,7 @@ export function RouteOffersPanel({
           </Button>
         </div>
       )}
-      {available && (
+      {visibleTab && !invalid && available && (
         <>
           {monthly.length > 0 && (
             <section className="substack" aria-label="정류장 근처 월세">
