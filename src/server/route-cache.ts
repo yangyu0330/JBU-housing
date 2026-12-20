@@ -6,12 +6,12 @@ import {
   type RouteBatch,
 } from "@/lib/route-offers";
 import { createFeedCache, diskStorage, retryMs } from "./feed-cache";
+import { feedMode } from "./deployment";
 import { crawlState, discover } from "./route-discovery";
 
 const hour = 3_600_000;
 export function routeFeedMode() {
-  const mode = process.env.JBU_ROUTE_FEED;
-  return mode === "continuous" || mode === "on-demand" ? mode : "off";
+  return feedMode("route");
 }
 function sourceStorage(source: OfferSource) {
   return diskStorage(

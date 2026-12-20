@@ -6,6 +6,7 @@ import {
   type CampusRoute,
   type BusCheck,
 } from "@/lib/campus-buses";
+import { providerAllowed } from "./deployment";
 import { readPublic } from "./public-source";
 
 const numeric = z.union([z.int(), z.string().regex(/^\d+$/).transform(Number)]);
@@ -144,4 +145,6 @@ export function makeBusCheck(key: () => string | undefined, read = readPublic, c
     }
   };
 }
-export const checkBus = makeBusCheck(() => process.env.GBIS_SERVICE_KEY);
+export const checkBus = makeBusCheck(() =>
+  providerAllowed("bus") ? process.env.GBIS_SERVICE_KEY : undefined,
+);

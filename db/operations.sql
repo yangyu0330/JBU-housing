@@ -34,4 +34,18 @@ CREATE TABLE IF NOT EXISTS jbu_ops.live_guard (
   PRIMARY KEY(subject,request_id)
 );
 CREATE INDEX IF NOT EXISTS idx_jbu_guard_retry ON jbu_ops.live_guard(retry_at);
+-- Source refresh ownership is time-limited. Never persist raw HTML, API keys,
+-- unfiltered remote payloads, or student inputs in a feed row.
+CREATE TABLE IF NOT EXISTS jbu_ops.feed (
+  name varchar(80) PRIMARY KEY,
+  snapshot jsonb,
+  attempted_at timestamptz,
+  succeeded_at timestamptz,
+  failed_at timestamptz,
+  failures integer NOT NULL DEFAULT 0,
+  retry_at timestamptz,
+  lease_id uuid,
+  lease_until timestamptz,
+  CONSTRAINT feed_lease CHECK ((lease_id IS NULL) = (lease_until IS NULL))
+);
 COMMIT;

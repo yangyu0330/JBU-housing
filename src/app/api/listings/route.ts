@@ -1,5 +1,6 @@
 import { listingQuery, listingReport } from "@/server/listings";
 import { publicFeedsEnabled, publicSources } from "@/server/market-cache";
+import { feedMode } from "@/server/deployment";
 import { getRoomFeed } from "@/server/room-cache";
 import { getRouteFeed } from "@/server/route-cache";
 import { reply } from "@/server/route-api";
@@ -13,7 +14,7 @@ export async function GET(request: Request) {
     return reply({ error: "INVALID_FILTER" }, 400);
   const live = publicFeedsEnabled();
   const [posts, market, notices, routeFeed] = await Promise.all([
-    process.env.JBU_ROOM_FEED === "off" ? null : getRoomFeed(),
+    feedMode("room") === "off" ? null : getRoomFeed(),
     live ? publicSources.market() : null,
     live ? publicSources.notices() : null,
     getRouteFeed(),

@@ -1,5 +1,5 @@
 import { actorFor } from "./access";
-import { hosted } from "./deployment";
+import { hosted, providerAllowed } from "./deployment";
 import { reserveLookup } from "./usage";
 import { BodyFailure, discard, jsonMedia, readJson } from "./limited-json";
 import { z } from "zod";
@@ -44,7 +44,7 @@ export async function lookup<I, O>(
   }
   const input = schema.safeParse(raw);
   if (!input.success) return failure("INVALID_INPUT");
-  if (!key?.trim()) return failure("NOT_CONFIGURED");
+  if (!key?.trim() || !providerAllowed(service)) return failure("NOT_CONFIGURED");
 
   const denial = await reserveLookup(service, actor);
   if (denial)

@@ -1,7 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, it, expect, vi, describe } from "vitest";
 import { actorFor, publicSession } from "@/server/access";
-import { accessIssues, dbSettings, aiBudget, serviceInfo } from "@/server/deployment";
+import {
+  feedMode,
+  releaseIssues,
+  accessIssues,
+  dbSettings,
+  aiBudget,
+  serviceInfo,
+} from "@/server/deployment";
 import { GET } from "@/app/api/ai/capabilities/route";
 import { POST as places } from "@/app/api/places/route";
 const host = "https://housing.example.invalid";
@@ -10,6 +17,7 @@ const headers = { "x-jbu-proxy-secret": proxy, "x-jbu-subject": "test_1" };
 function setup() {
   for (const [name, value] of Object.entries({
     JBU_DEPLOYMENT: "public",
+    JBU_APPROVED_SOURCES: "reference,openai",
     JBU_OPERATOR: "예시",
     JBU_CONTACT: "help@example.invalid",
     JBU_PRIVACY_URL: host + "/privacy",
@@ -52,6 +60,28 @@ describe("외부 운영 설정", () => {
     vi.stubEnv("JBU_AI_RECHECK_MICRO_USD", "1.5");
     expect(accessIssues()).toEqual(["JBU_SERVICE_ORIGIN", "JBU_SESSION_SECRET"]);
     expect(aiBudget().bad).toEqual(["JBU_AI_RECHECK_MICRO_USD", "JBU_AI_LIVE_MICRO_USD"]);
+  });
+  it("자료별 사용 권한과 외부 수집 방식을 분리하고 서버가 승인한 출처만 활성화한다", async () => {
+    vi.stubEnv("JBU_ROOM_FEED", "continuous");
+    vi.stubEnv("JBU_PUBLIC_FEED", "");
+    vi.stubEnv("JBU_ROUTE_FEED", "on-demand");
+    expect(feedMode("room")).toBe("off");
+    expect(feedMode("public")).toBe("off");
+    expect(feedMode("route")).toBe("off");
+    expect(releaseIssues()).toEqual([
+      "JBU_APPROVED_SOURCES (room)",
+      "JBU_APPROVED_SOURCES (route)",
+    ]);
+    vi.stubEnv("JBU_APPROVED_SOURCES", "room,reference,route");
+    expect(feedMode("room")).toBe("continuous");
+    expect(feedMode("public")).toBe("off");
+    expect(feedMode("route")).toBe("on-demand");
+    expect((await GET(new Request(host, { headers })).json()).text).toBe(false);
+    vi.stubEnv("JBU_APPROVED_SOURCES", "room,public,route,openai,reference");
+    expect(releaseIssues()).toEqual([]);
+    vi.stubEnv("JBU_ROUTE_FEED", "typo");
+    expect(feedMode("route")).toBe("off");
+    expect(releaseIssues()).toEqual(["JBU_ROUTE_FEED"]);
   });
   it("프록시 인증 없는 외부 요청에는 쿠키를 발급하지 않고 로컬 Host도 허용하지 않는다", async () => {
     for (const r of [

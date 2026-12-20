@@ -43,6 +43,7 @@ export async function checkReplicas(environment, db, url) {
     POSTGRES_PASSWORD: "",
     JBU_USAGE_DB: url,
     JBU_DEPLOYMENT: "public",
+    JBU_APPROVED_SOURCES: "reference,openai,kakao,odsay",
     JBU_SERVICE_ORIGIN: origin,
     JBU_OPERATOR: "테스트",
     JBU_CONTACT: "help@example.invalid",

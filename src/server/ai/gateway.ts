@@ -1,5 +1,5 @@
 import { actorFor, publicSession, validCsrf } from "../access";
-import { aiBudget, type Usage } from "../deployment";
+import { providerAllowed, aiBudget, type Usage } from "../deployment";
 import type { VisitOwner } from "./live-control";
 import { requestDigest, reserveShared } from "../usage";
 import { randomBytes } from "node:crypto";
@@ -83,7 +83,10 @@ function context(request: Request) {
     .find((x) => x.startsWith(name + "="))
     ?.slice(name.length + 1);
   const now = Date.now();
-  const key = actor.local || aiBudget().budget ? process.env.OPENAI_API_KEY?.trim() : undefined;
+  const key =
+    actor.local || (providerAllowed("ai") && aiBudget().budget)
+      ? process.env.OPENAI_API_KEY?.trim()
+      : undefined;
   const shared = { name, key, secure: actor.secure };
   if (!actor.local) {
     const session = publicSession(actor.subject, cookie, now);

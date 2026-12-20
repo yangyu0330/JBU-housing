@@ -2,16 +2,23 @@ import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
+import { hosted } from "./deployment";
+import { sharedFeed, type SharedSource } from "./shared-feed";
 import { PublicResponseError } from "./public-source";
 
 export const retryMs = 15 * 60 * 1000;
 const folder = join(process.cwd(), ".room-cache");
-export type Storage<T> = { read: () => Promise<T>; write: (snapshot: T) => Promise<void> };
+export type Storage<T> = {
+  shared?: SharedSource<T>;
+  read: () => Promise<T>;
+  write: (snapshot: T) => Promise<void>;
+};
 
 // Each source owns one fixed filename. Never persist HTML, CSV, tokens or failed responses.
 export function diskStorage<T>(file: string, schema: z.ZodType<T>): Storage<T> {
   const path = join(folder, file);
   return {
+    shared: { name: file, schema },
     async read() {
       return schema.parse(JSON.parse(await readFile(path, "utf8")));
     },
@@ -51,6 +58,8 @@ export function createFeedCache<T extends { checkedAt: string }>({
   let retryAt = 0;
   let loaded = false;
   async function update() {
+    if (storage.shared && hosted())
+      return sharedFeed(storage.shared, { collect, refresh, interval, maxAge, retry });
     const now = clock();
     if (!loaded) {
       loaded = true;
@@ -62,7 +71,12 @@ export function createFeedCache<T extends { checkedAt: string }>({
         const snapshot = current && refresh ? await refresh(now, current) : await collect(now);
         current = snapshot;
         retryAt = 0;
-        await storage.write(snapshot).catch(() => {});
+        await storage.write(snapshot).catch(() => {
+          if (storage.shared)
+            console.warn(
+              JSON.stringify({ event: "jbu.feed.local_save_failed", source: storage.shared.name }),
+            );
+        });
       } catch (error) {
         retryAt = Math.max(now + retry, error instanceof PublicResponseError ? error.retryAt : 0);
       }

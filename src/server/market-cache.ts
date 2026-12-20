@@ -1,3 +1,4 @@
+import { feedMode } from "./deployment";
 import { verifiedMarket, noticesSnapshot } from "@/lib/housing-market";
 import { createFeedCache, diskStorage, retryMs } from "./feed-cache";
 import { collectNotices } from "./lh";
@@ -28,8 +29,7 @@ const server = globalThis as typeof globalThis & {
   jbuPublicTimer?: NodeJS.Timeout;
 };
 export const publicSources = (server.jbuPublicSources ??= sources());
-export const publicFeedsEnabled = () =>
-  (process.env.JBU_PUBLIC_FEED || process.env.JBU_ROOM_FEED) !== "off";
+export const publicFeedsEnabled = () => feedMode("public") !== "off";
 export function keepPublicFeedsFresh() {
   if (server.jbuPublicTimer) return;
   const tick = () => {

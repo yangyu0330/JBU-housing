@@ -122,6 +122,62 @@ export function aiBudget(env: Environment = process.env) {
   if (hour && Object.values(reserve).some((n) => n > hour)) bad.push("JBU_AI_HOUR_MICRO_USD");
   return { bad, budget: bad.length ? null : { hour, day, reserve } };
 }
+
+export type Feed = "room" | "public" | "route";
+type Mode = "off" | "on-demand" | "continuous";
+export function approvals(env: Environment = process.env) {
+  return new Set(
+    (env.JBU_APPROVED_SOURCES ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+}
+export function feedMode(feed: Feed, env: Environment = process.env): Mode {
+  const raw = env["JBU_" + feed.toUpperCase() + "_FEED"]?.trim();
+  if (hosted(env)) {
+    if (identityIssues(env).length || !dbSettings(env) || !approvals(env).has(feed)) return "off";
+    return raw === "continuous" || raw === "on-demand" ? raw : "off";
+  }
+  if (feed === "route") return raw === "continuous" || raw === "on-demand" ? raw : "off";
+  const selected = raw || (feed === "public" ? env.JBU_ROOM_FEED : undefined);
+  if (!selected)
+    return env.NODE_ENV === "production" && env.npm_lifecycle_event === "start"
+      ? "continuous"
+      : "on-demand";
+  return selected === "continuous" || selected === "on-demand" ? selected : "off";
+}
+export function releaseIssues(env: Environment = process.env) {
+  const providers = enabledProviders(env),
+    used = Object.values(providers).some(Boolean);
+  const bad = used ? accessIssues(env) : identityIssues(env);
+  if (providers.ai) bad.push(...aiBudget(env).bad);
+  if (env.JBU_AI_LIVE && !["on", "off"].includes(env.JBU_AI_LIVE)) bad.push("JBU_AI_LIVE");
+  if (env.JBU_AI_LIVE === "on" && !providers.ai) bad.push("OPENAI_API_KEY");
+  const approved = approvals(env);
+  const requireSource = (source: string) => {
+    if (!approved.has(source)) bad.push("JBU_APPROVED_SOURCES (" + source + ")");
+  };
+  requireSource("reference");
+  for (const feed of ["room", "public", "route"] as const) {
+    const key = "JBU_" + feed.toUpperCase() + "_FEED";
+    const value = env[key]?.trim();
+    if (!value || value === "off") continue;
+    if (value !== "on-demand" && value !== "continuous") bad.push(key);
+    requireSource(feed);
+    if (!dbSettings(env)) bad.push("JBU_USAGE_DB");
+  }
+  if (env.NEXT_PUBLIC_KAKAO_MAP_JS_KEY?.trim() || providers.places) requireSource("kakao");
+  if (providers.transit) requireSource("odsay");
+  if (providers.bus) requireSource("gbis");
+  if (providers.ai) requireSource("openai");
+  return [...new Set(bad)];
+}
+
+export function providerAllowed(service: Service, env: Environment = process.env) {
+  const source = { ai: "openai", places: "kakao", transit: "odsay", bus: "gbis" }[service];
+  return !hosted(env) || approvals(env).has(source);
+}
 export function enabledProviders(env: Environment = process.env) {
   return {
     ai: !!env.OPENAI_API_KEY?.trim(),
