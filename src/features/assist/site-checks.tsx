@@ -112,6 +112,7 @@ export function FareCheck({ tools: t, evidence }: { tools: Tools; evidence?: Ans
         required
         max={1_000_000_000}
         value={fare}
+        clearOnError
         onValue={(price) => {
           set(price);
           check(false);

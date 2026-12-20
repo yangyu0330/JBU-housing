@@ -100,6 +100,7 @@ export function Town({ tools: t }: { tools: Tools }) {
   const [problem, problemAt] = useState("");
   const [focus, open] = useState("");
   const budget = useRef<HTMLDivElement>(null);
+  const [invalid, setInvalid] = useState(false);
   const ai = useDraft(access);
   const result = useMemo(
     () => (data ? recommendAreas(w, data, filter, prefs) : null),
@@ -120,6 +121,7 @@ export function Town({ tools: t }: { tools: Tools }) {
     if (res?.task === "search") preview(res.draft);
   }
   function previewConditions(d: SearchFields) {
+    if (!validate(budget.current)) return;
     set({
       ...filter,
       maxDepositKrw: d.depositKrw ?? filter.maxDepositKrw,
@@ -248,7 +250,11 @@ export function Town({ tools: t }: { tools: Tools }) {
           </div>
         </section>
       )}
-      <div ref={budget} className="substack">
+      <div
+        ref={budget}
+        className="substack"
+        onChange={(e) => setInvalid(!!e.currentTarget.querySelector("input:invalid"))}
+      >
         <div className="ai-two">
           <Numeric
             label="희망 보증금 상한"
@@ -329,7 +335,8 @@ export function Town({ tools: t }: { tools: Tools }) {
         >
           열 수 있는 외부 창문 필수
         </CheckField>
-        {prefs.restMinutes !== null &&
+        {!invalid &&
+          prefs.restMinutes !== null &&
           (cap ? (
             <div className="ai-review" role="status">
               <strong>
@@ -350,7 +357,7 @@ export function Town({ tools: t }: { tools: Tools }) {
               근로가 있는 공강은 빼요.
             </small>
           ))}
-        <small>{filterLabel(filter)} · 신규 계약</small>
+        {!invalid && <small>{filterLabel(filter)} · 신규 계약</small>}
         {prefs.window === "required" || prefs.window === "preferred" ? (
           <small>
             창문 유무는 과거 계약에 없어요. 방을 볼 때 확인한 호실만 조건에 반영하고 다른 방은 가격
@@ -358,65 +365,74 @@ export function Town({ tools: t }: { tools: Tools }) {
           </small>
         ) : null}
       </div>
-      {existing.length > 0 && (
-        <div role="alert" className="warn">
-          지금 저장한 방 {existing.length}개가 제외돼요. 조건을 넓히면 이 비교에 추가할 수 있어요.
-        </div>
-      )}
-      <div>
-        <div className="row wrap-row">
-          <h3 aria-live="polite">조건에 맞은 계약 {result.count}건</h3>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              set({ ...filter, maxDepositKrw: 5000000, maxRentKrw: 500000 });
-              prefer({ ...prefs, restMinutes: 30, restPriority: "preferred" });
-            }}
-          >
-            500 / 50 예시
-          </Button>
-        </div>
-        {result.picks.length > 0 ? (
-          <div className="ai-area-list">{result.picks.map((p) => rank(p.row, p.reason))}</div>
-        ) : (
-          <p className="note">
-            {result.count
-              ? "사례가 적어 추천 순위를 매기기 어려워요. 전체 목록에서 확인하세요."
-              : "상한을 올리거나 일반 지역 화면에서 면적·기간을 넓혀 보세요."}
-          </p>
-        )}
-        <small>
-          월세 상한을 적용한 건수 / 상한 전 건수예요. 비율과 건수는 10건 이상인 곳을 비교해요.
-          통학은 저장한 방에만 적용하고, 미확인 지역은 가격 참고용으로 남겨요.
-        </small>
-      </div>
-      {result.count > 0 && (
+      {invalid ? (
+        <p role="alert" className="error">
+          금액과 시간을 고치면 동네 추천과 지도에 새 조건을 적용해요.
+        </p>
+      ) : (
         <>
-          <AreaMap results={result} select={detail} />
-          <Fold title={`전체 권역 보기 · ${result.rows.length}곳`}>
-            {result.rows.map((row) => rank(row))}
-          </Fold>
+          {existing.length > 0 && (
+            <div role="alert" className="warn">
+              지금 저장한 방 {existing.length}개가 제외돼요. 조건을 넓히면 이 비교에 추가할 수
+              있어요.
+            </div>
+          )}
+          <div>
+            <div className="row wrap-row">
+              <h3 aria-live="polite">조건에 맞은 계약 {result.count}건</h3>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  set({ ...filter, maxDepositKrw: 5000000, maxRentKrw: 500000 });
+                  prefer({ ...prefs, restMinutes: 30, restPriority: "preferred" });
+                }}
+              >
+                500 / 50 예시
+              </Button>
+            </div>
+            {result.picks.length > 0 ? (
+              <div className="ai-area-list">{result.picks.map((p) => rank(p.row, p.reason))}</div>
+            ) : (
+              <p className="note">
+                {result.count
+                  ? "사례가 적어 추천 순위를 매기기 어려워요. 전체 목록에서 확인하세요."
+                  : "상한을 올리거나 일반 지역 화면에서 면적·기간을 넓혀 보세요."}
+              </p>
+            )}
+            <small>
+              월세 상한을 적용한 건수 / 상한 전 건수예요. 비율과 건수는 10건 이상인 곳을 비교해요.
+              통학은 저장한 방에만 적용하고, 미확인 지역은 가격 참고용으로 남겨요.
+            </small>
+          </div>
+          {result.count > 0 && (
+            <>
+              <AreaMap results={result} select={detail} />
+              <Fold title={`전체 권역 보기 · ${result.rows.length}곳`}>
+                {result.rows.map((row) => rank(row))}
+              </Fold>
+            </>
+          )}
+          <p className="muted">
+            자료 기준일 {data.asOf} · 과거 계약입니다. 공실과 관리비, 실제 출발지와 이동시간은 별도
+            확인이 필요해요.
+          </p>
+          {t.existing && (
+            <Button
+              disabled={!!existing.length}
+              onClick={() => {
+                if (validate(budget.current)) t.commit(next, "동네 조건을 반영했어요.");
+              }}
+            >
+              <Check />내 비교에 조건 반영
+            </Button>
+          )}
+          {!t.existing && (
+            <small>
+              권역을 누른 뒤 과거 거래를 선택하면 방 조건을 확인하고 비교에 추가할 수 있어요.
+            </small>
+          )}
         </>
-      )}
-      <p className="muted">
-        자료 기준일 {data.asOf} · 과거 계약입니다. 공실과 관리비, 실제 출발지와 이동시간은 별도
-        확인이 필요해요.
-      </p>
-      {t.existing && (
-        <Button
-          disabled={!!existing.length}
-          onClick={() => {
-            if (validate(budget.current)) t.commit(next, "동네 조건을 반영했어요.");
-          }}
-        >
-          <Check />내 비교에 조건 반영
-        </Button>
-      )}
-      {!t.existing && (
-        <small>
-          권역을 누른 뒤 과거 거래를 선택하면 방 조건을 확인하고 비교에 추가할 수 있어요.
-        </small>
       )}
       {t.existing && (
         <Button variant="outline" onClick={() => t.go("week")}>

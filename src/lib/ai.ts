@@ -1,7 +1,18 @@
 import { z } from "zod";
 
 const id = z.string().regex(/^[a-zA-Z0-9_-]{12,64}$/);
-const text = z.strictObject({ kind: z.literal("text"), text: z.string().trim().min(1).max(800) });
+export const maxAiText = 800;
+// JSON Schema counts Unicode code points. Check before trimming so a long
+// padded value cannot cross the published limit and surrogate pairs stay intact.
+export const tooLong = (s: string) => s.length > maxAiText * 2 || Array.from(s).length > maxAiText;
+const text = z.strictObject({
+  kind: z.literal("text"),
+  text: z
+    .string()
+    .regex(/\S/u)
+    .refine((s) => !tooLong(s))
+    .transform((s) => s.trim()),
+});
 const image = z.strictObject({
   kind: z.literal("image"),
   check: z.literal("independent").optional(),

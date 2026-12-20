@@ -678,7 +678,9 @@
           "text": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 800
+            "maxLength": 800,
+            "pattern": "\\S",
+            "description": "앞뒤 공백을 포함하여 유니코드 코드 포인트 최대 800개. 공백만 있는 입력은 허용하지 않습니다."
           }
         },
         "required": [

@@ -231,6 +231,29 @@ test("도우미 · 8회에서 동률이면 추가 질문을 멈추며 비용을 
   await expect(plan(page, "rent/far")).not.toContainText("630만 원");
 });
 
+test("도우미 · 잘못된 예산·통학시간과 긴 문장으로 이전 추천을 적용하지 않는다", async ({
+  page,
+}) => {
+  await open(page, true);
+  const d = dialog(page);
+  await click(d, "500 / 50 예시");
+  await expect(d).toContainText("계약 132건");
+  await fill(d, "희망 월세 상한", "33만");
+  await expect(d).toContainText("금액과 시간을 고치면");
+  await expect(d).not.toContainText("계약 132건");
+  await expect(d.locator(".ai-area-row")).toHaveCount(0);
+  await fill(d, "등교 편도 상한", "25분");
+  await fill(d, "희망 월세 상한", "50");
+  await expect(d.locator(".ai-area-row")).toHaveCount(0);
+  await fill(d, "등교 편도 상한", "25");
+  await expect(d).toContainText("계약 132건");
+  await fill(d, "방을 고를 때 중요한 조건", "🙂".repeat(801));
+  await expect(button(d, "조건 읽기")).toBeDisabled();
+  await expect(d).toContainText("800자까지");
+  await fill(d, "방을 고를 때 중요한 조건", "가".repeat(799) + "🙂");
+  await expect(button(d, "조건 읽기")).toBeEnabled();
+});
+
 test("도우미 · 예산 확인 전후, 지도 없는 71건과 관리비가 모호한 조건", async ({ page }) => {
   await mockExamples(page);
   await open(page, true);

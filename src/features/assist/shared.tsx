@@ -1,4 +1,5 @@
 import { Sparkles } from "lucide-react";
+import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/fields";
 import type { Comparison, Filtered, RentalChoice, RentalData, TermNo } from "@/domain/types";
@@ -6,7 +7,7 @@ import type { Snapshot } from "../compare/model";
 import { roomLabel } from "../compare/model";
 import type { Page } from "./launch";
 import type { Access } from "./use-ai";
-import type { Focus } from "@/lib/ai";
+import { maxAiText, tooLong, type Focus } from "@/lib/ai";
 import { shortWon } from "@/lib/format";
 
 export type Candidate = { room: RentalChoice; planId: string };
@@ -98,13 +99,17 @@ export function Prompt({
   error: string;
   action: string;
 }) {
+  const overLimit = tooLong(value);
+  const errorId = useId();
   return (
     <div className="ai-prompt">
       <label className="field">
         <span>{label}</span>
         <textarea
           placeholder={placeholder}
-          maxLength={800}
+          aria-label={label}
+          aria-invalid={overLimit || undefined}
+          aria-describedby={overLimit || error ? errorId : undefined}
           rows={2}
           value={value}
           autoComplete="off"
@@ -113,14 +118,16 @@ export function Prompt({
       </label>
       <div className="ai-button-line">
         <small>이 문장만 OpenAI에 보내요. 주소와 연락처는 빼 주세요.</small>
-        <Button size="sm" onClick={submit} disabled={!value.trim() || busy}>
+        <Button size="sm" onClick={submit} disabled={!value.trim() || busy || overLimit}>
           <Sparkles />
           {busy ? "정리 중…" : action}
         </Button>
       </div>
-      {error && (
-        <p role="alert" className="error">
-          {error}
+      {(overLimit || error) && (
+        <p id={errorId} role="alert" className="error">
+          {overLimit
+            ? "공백을 포함해 " + maxAiText + "자까지 입력할 수 있어요. 문장을 줄여 주세요."
+            : error}
         </p>
       )}
     </div>

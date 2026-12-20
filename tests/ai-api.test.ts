@@ -154,6 +154,16 @@ describe("OpenAI 연결 경계", () => {
     }
     expect(call).toHaveBeenCalledTimes(12);
   });
+  it("공백과 이모지를 포함한 문장도 명세와 같은 800자 기준으로 검사한다", () => {
+    const good = (text: string) =>
+      draftRequest.safeParse({ ...search.browserRequest, source: { kind: "text", text } }).success;
+    expect(good("   ")).toBe(false);
+    expect(good("가".repeat(799) + "🙂")).toBe(true);
+    expect(good("🙂".repeat(800))).toBe(true);
+    expect(good("🙂".repeat(801))).toBe(false);
+    expect(good(" " + "가".repeat(800))).toBe(false);
+    expect(good("가".repeat(800))).toBe(true);
+  });
   it("전화번호·이메일·링크·호수 입력을 전송 전 차단", async () => {
     const call = serve({});
     for (const text of [

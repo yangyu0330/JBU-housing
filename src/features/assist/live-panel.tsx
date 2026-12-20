@@ -77,7 +77,12 @@ export function LivePanel({
         tick,
         camera: show,
         transcript: (student, delta) => {
-          if (student) hear((s) => (s + delta).slice(-800));
+          if (student)
+            hear((s) =>
+              Array.from(s + delta)
+                .slice(-800)
+                .join(""),
+            );
           else reply((s) => (s + delta).slice(-480));
         },
       });

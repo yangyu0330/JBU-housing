@@ -229,6 +229,7 @@ function Verification({
                 }
                 required
                 max={1000000000}
+                clearOnError
                 onValue={setValue}
               />
               <Button
