@@ -9,8 +9,10 @@ import { createFeedCache, diskStorage, retryMs } from "./feed-cache";
 import { crawlState, discover } from "./route-discovery";
 
 const hour = 3_600_000;
-export const routeFeedMode = () =>
-  process.env.JBU_ROUTE_FEED || process.env.JBU_PUBLIC_FEED || process.env.JBU_ROOM_FEED;
+export function routeFeedMode() {
+  const mode = process.env.JBU_ROUTE_FEED;
+  return mode === "continuous" || mode === "on-demand" ? mode : "off";
+}
 function sourceStorage(source: OfferSource) {
   return diskStorage(
     "route-" + source + "-v1.json",

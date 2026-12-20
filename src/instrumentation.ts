@@ -13,7 +13,7 @@ export async function register() {
     const { keepRoomFeedFresh } = await import("./server/room-cache");
     keepRoomFeedFresh();
   }
-  if (continuous(process.env.JBU_ROUTE_FEED || process.env.JBU_PUBLIC_FEED || mode)) {
+  if (process.env.JBU_ROUTE_FEED === "continuous") {
     const { keepRouteFeedsFresh } = await import("./server/route-cache");
     keepRouteFeedsFresh();
   }

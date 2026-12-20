@@ -42,7 +42,7 @@ it("방문 없이 서버에서 자동 갱신하며 실패한 출처만 2시간 �
       };
     });
     const { register } = await import("@/instrumentation");
-    for (const setting of ["off", "on-demand"]) {
+    for (const setting of [undefined, "", "off", "on-demand", "typo"]) {
       vi.stubEnv("JBU_ROUTE_FEED", setting);
       await register();
       expect(scope.jbuRouteTimer).toBeUndefined();
@@ -84,6 +84,25 @@ it("방문 없이 서버에서 자동 갱신하며 실패한 출처만 2시간 �
     delete scope.jbuRouteTimer;
     delete scope.jbuRouteProviders;
     vi.useRealTimers();
+    vi.unstubAllEnvs();
+  }
+});
+
+it("학교·실거래를 갱신해도 명시적으로 허용하지 않은 노선 매물은 수집하지 않는다", async () => {
+  vi.stubEnv("JBU_ROOM_FEED", "continuous");
+  vi.stubEnv("JBU_PUBLIC_FEED", "on-demand");
+  try {
+    const { getRouteFeed, routeFeedMode } = await import("@/server/route-cache");
+    crawl.mockClear();
+    for (const setting of [undefined, "", "off", "typo"]) {
+      vi.stubEnv("JBU_ROUTE_FEED", setting);
+      expect(routeFeedMode()).toBe("off");
+      expect(await getRouteFeed()).toBeNull();
+    }
+    expect(crawl).not.toHaveBeenCalled();
+    vi.stubEnv("JBU_ROUTE_FEED", "on-demand");
+    expect(routeFeedMode()).toBe("on-demand");
+  } finally {
     vi.unstubAllEnvs();
   }
 });
