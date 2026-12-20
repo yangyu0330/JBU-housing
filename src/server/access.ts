@@ -16,9 +16,58 @@ function sign(...parts: string[]) {
     .digest("base64url");
 }
 
-// A public deployment accepts a stable authenticated subject *only* from its
-// own trusted reverse proxy. It must replace both incoming X-JBU-* headers.
-// Browser cookies / X-Forwarded-For alone are not a paid API identity.
+export const loginCookie = "__Host-jbu-account";
+export const stateCookie = "__Host-jbu-state";
+export const loginSeconds = 3600;
+export function loginConfig() {
+  const origin = serviceInfo().origin;
+  const app = process.env.KAKAO_LOGIN_APP_ID;
+  const key = process.env.KAKAO_REST_API_KEY;
+  const secret = process.env.KAKAO_CLIENT_SECRET;
+  if (!origin || !app || !/^\d+$/.test(app) || !key || !secret || accessIssues().length)
+    return null;
+  return { origin, app, key, secret, callback: origin + "/api/auth/kakao/callback" };
+}
+export function issueAccount(id: string, now = Date.now()) {
+  const config = loginConfig();
+  if (!config || !/^[1-9]\d{0,19}$/.test(id)) throw Error("Invalid account");
+  const subject = sign("kakao", config.origin, config.app, id);
+  const expires = String(now + loginSeconds * 1000);
+  const nonce = randomBytes(18).toString("base64url");
+  return [
+    expires,
+    subject,
+    nonce,
+    sign("login", config.origin, config.app, expires, subject, nonce),
+  ].join(".");
+}
+export function cookieValue(request: Request, name: string) {
+  return request.headers
+    .get("cookie")
+    ?.split(";")
+    .map((v) => v.trim())
+    .find((v) => v.startsWith(name + "="))
+    ?.slice(name.length + 1);
+}
+export function account(request: Request, now = Date.now()) {
+  const config = loginConfig();
+  const parts = cookieValue(request, loginCookie)?.split(".");
+  if (!config || parts?.length !== 4) return null;
+  const [expires, subject, nonce, mac] = parts;
+  if (
+    !/^\d{13}$/.test(expires) ||
+    Number(expires) <= now ||
+    Number(expires) > now + loginSeconds * 1000 ||
+    !/^[\w-]{43}$/.test(subject) ||
+    !/^[\w-]{24}$/.test(nonce) ||
+    !matches(mac, sign("login", config.origin, config.app, expires, subject, nonce))
+  )
+    return null;
+  return { subject, expires: Number(expires) };
+}
+
+// Hosted requests require either our own signed Kakao session or a trusted
+// proxy that replaces both headers. IPs and unsigned cookies are never identities.
 export function actorFor(
   request: Request,
   requireOrigin = request.method === "POST",
@@ -39,11 +88,10 @@ export function actorFor(
     if (!loopback.test(host) || !loopback.test(url.host)) return null;
     return { local: true, secure: url.protocol === "https:" };
   }
-  if (
-    expected !== "https://" + host ||
-    accessIssues().length ||
-    !matches(request.headers.get("x-jbu-proxy-secret"), process.env.JBU_PROXY_SECRET!)
-  )
+  if (expected !== "https://" + host || accessIssues().length) return null;
+  const session = account(request);
+  if (session) return { local: false, secure: true, subject: session.subject };
+  if (!matches(request.headers.get("x-jbu-proxy-secret"), process.env.JBU_PROXY_SECRET!))
     return null;
   const raw = request.headers.get("x-jbu-subject");
   if (!raw || !/^[A-Za-z0-9:_-]{1,128}$/.test(raw)) return null;

@@ -21,8 +21,8 @@ type Counts = {
 const defaultCap = {
   ai: { minute: 12, hour: 80, total: 240, day: 2400 },
   places: { minute: 30, hour: 180, total: 1200, day: 8000 },
-  transit: { minute: 30, hour: 180, total: 1200, day: 8000 },
-  bus: { minute: 30, hour: 120, total: 300, day: 3000 },
+  transit: { minute: 6, hour: 12, total: 30, day: 30 },
+  bus: { minute: 30, hour: 120, total: 300, day: 1000 },
 };
 // Per-service tuple lock, then a fresh READ COMMITTED snapshot. All servers
 // consult the same clock, duplicate set, pause switch and rolling windows.

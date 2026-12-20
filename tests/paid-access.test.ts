@@ -11,6 +11,10 @@ import {
 } from "@/server/deployment";
 import { GET } from "@/app/api/ai/capabilities/route";
 import { POST as places } from "@/app/api/places/route";
+import { GET as login } from "@/app/api/auth/kakao/route";
+import { GET as callback } from "@/app/api/auth/kakao/callback/route";
+import { POST as logout, GET as status } from "@/app/api/auth/session/route";
+import { account, issueAccount, loginCookie, stateCookie } from "@/server/access";
 const host = "https://housing.example.invalid";
 const proxy = randomBytes(32).toString("base64url");
 const headers = { "x-jbu-proxy-secret": proxy, "x-jbu-subject": "test_1" };
@@ -40,6 +44,74 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(globalThis, "__jbuLookups");
+});
+describe("카카오 로그인", () => {
+  const hostname = new URL(host).host;
+  beforeEach(() => {
+    setup();
+    vi.stubEnv("KAKAO_LOGIN_APP_ID", "123");
+    vi.stubEnv("KAKAO_CLIENT_SECRET", "example-secret");
+    vi.stubEnv("KAKAO_REST_API_KEY", "example");
+  });
+  function req(cookie = "", path = "/") {
+    return new Request(host + path, { headers: { host: hostname, cookie } });
+  }
+  it("인가 요청에 회원 정보 범위를 추가하지 않고 상태값을 해당 브라우저에 연결한다", () => {
+    const res = login(req());
+    const url = new URL(res.headers.get("location")!);
+    expect(url.origin).toBe("https://kauth.kakao.com");
+    expect(url.searchParams.has("scope")).toBe(false);
+    expect(url.searchParams.get("redirect_uri")).toBe(host + "/api/auth/kakao/callback");
+    expect(res.headers.get("set-cookie")).toContain(
+      stateCookie + "=" + url.searchParams.get("state"),
+    );
+    expect(res.headers.get("set-cookie")).toMatch(/Secure.*HttpOnly.*SameSite=lax/i);
+  });
+  it("요청 상태가 일치할 때만 토큰을 교환하며 다른 앱의 응답을 거부한다", async () => {
+    const state = "x".repeat(43);
+    const mock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ access_token: "fake" }))
+      .mockResolvedValueOnce(Response.json({ id: 12345, app_id: 456, expires_in: 3600 }));
+    vi.stubGlobal("fetch", mock);
+    const url = "/?code=example&state=" + state;
+    expect((await callback(req("", url))).headers.get("location")).toContain("status=error");
+    expect(mock).not.toHaveBeenCalled();
+    const result = await callback(req(stateCookie + "=" + state, url));
+    expect(mock).toHaveBeenCalledTimes(2);
+    expect(result.headers.get("location")).toContain("status=error");
+  });
+  it("정상 인증 후 사용량을 같은 회원에 연결하고 로그인 만료와 로그아웃을 처리한다", async () => {
+    const state = "y".repeat(43);
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ access_token: "fake" }))
+        .mockResolvedValueOnce(Response.json({ id: 923456789, app_id: 123, expires_in: 3600 })),
+    );
+    const result = await callback(req(stateCookie + "=" + state, "/?code=example&state=" + state));
+    const token = result.headers.get("set-cookie")?.match(/__Host-jbu-account=([^;]+)/)?.[1];
+    expect(token).toBeTruthy();
+    const cookie = loginCookie + "=" + token;
+    const actor = actorFor(req(cookie));
+    expect(actor?.local).toBe(false);
+    expect(actorFor(req(loginCookie + "=" + issueAccount("923456789")))).toEqual(actor);
+    expect(actorFor(req(cookie + "x"))).toBeNull();
+    expect(account(req(cookie), Date.now() + 3600001)).toBeNull();
+    const info = await status(req(cookie)).json();
+    expect(info.expires).toBeGreaterThan(Date.now());
+    expect(Object.keys(info).sort()).toEqual(["enabled", "expires"]);
+    expect(logout(req(cookie)).status).toBe(403);
+    const out = logout(
+      new Request(host, {
+        method: "POST",
+        headers: { host: hostname, origin: host, cookie, "x-jbu-action": "logout" },
+      }),
+    );
+    expect(out.status).toBe(204);
+    expect(out.headers.get("set-cookie")).toContain(loginCookie + "=;");
+  });
 });
 describe("외부 운영 설정", () => {
   beforeEach(setup);

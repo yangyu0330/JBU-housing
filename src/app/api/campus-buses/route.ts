@@ -19,8 +19,8 @@ export async function GET(request: Request) {
   const { line, area, seq, bound } = query.data;
   const route = campusRoute({ line, area, [bound]: seq ? Number(seq) : undefined }, bound);
   const actor = actorFor(request);
-  const check = await checkBus(route, async () => {
-    return !!actor && !(await reserveLookup("bus", actor));
-  });
+  const check = actor
+    ? await checkBus(route, async () => !(await reserveLookup("bus", actor)))
+    : { state: "reference", checkedAt: new Date().toISOString(), arrivals: null };
   return reply({ asOf: busAsOf, route, check });
 }

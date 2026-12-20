@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { useSession } from "../account";
 import { z } from "zod";
 import { capabilities, type Capabilities, type ErrorCode, errorCodes } from "@/lib/route-api";
 
 const unavailable: Capabilities = { places: false, transit: false };
 export function useCapabilities() {
+  const { expires } = useSession();
   const [enabled, setEnabled] = useState<Capabilities>(unavailable);
   useEffect(() => {
     const controller = new AbortController();
@@ -17,7 +19,7 @@ export function useCapabilities() {
         /* Manual inputs are always available. */
       });
     return () => controller.abort();
-  }, []);
+  }, [expires]);
   return {
     enabled,
     disable: (name: keyof Capabilities) => setEnabled((current) => ({ ...current, [name]: false })),

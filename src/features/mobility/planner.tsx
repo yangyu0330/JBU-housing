@@ -11,6 +11,7 @@ import { emptyJourney, type Journey, validateJourney, journeyDay } from "@/domai
 import { duration, won } from "@/lib/format";
 import type { Target } from "./route-button";
 import { useCapabilities, type Providers } from "./use-lookup";
+import { AccountLink } from "../account";
 import { OriginPicker } from "./origin";
 import { withoutEstimate } from "./segment-editor";
 import { ClassEditor } from "./class-times";
@@ -232,6 +233,7 @@ export default function Planner({ targets, close }: Props) {
   return (
     <>
       <div className="planner">
+        <AccountLink hint="로그인하면 장소와 대중교통 경로를 검색할 수 있어요." />
         {targets.length > 1 ? (
           <Select
             label="경로를 적용할 곳"

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSession } from "../account";
 import {
   aiFlags,
   aiPreview,
@@ -13,6 +14,7 @@ import type { z } from "zod";
 type Session = { flags: typeof disabledAi; csrf: string; pending: boolean };
 const empty: Session = { flags: disabledAi, csrf: "", pending: false };
 export function useAvailability() {
+  const { expires } = useSession();
   const [state, set] = useState<Session>({ ...empty, pending: true });
   const [attempt, retry] = useState(0);
   useEffect(() => {
@@ -44,7 +46,7 @@ export function useAvailability() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [attempt]);
+  }, [attempt, expires]);
   return { ...state, refresh: () => retry((n) => n + 1) };
 }
 export type Access = ReturnType<typeof useAvailability>;

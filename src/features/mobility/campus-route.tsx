@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AccountLink, useSession } from "../account";
 import { ArrowDown, BusFront, ExternalLink, MapPin, RefreshCw } from "lucide-react";
 import { Button, Toggle } from "@/components/ui/button";
 import { Select } from "@/components/ui/fields";
@@ -40,6 +41,7 @@ function Stop({ stop, action }: { stop: BusStop; action: string }) {
 }
 
 function BusStatus({ query }: { query: string }) {
+  const { expires, enabled } = useSession();
   const [check, set] = useState<BusCheck>();
   const [retry, refresh] = useState(0);
   useEffect(() => {
@@ -71,7 +73,9 @@ function BusStatus({ query }: { query: string }) {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [query, retry]);
+  }, [query, retry, expires]);
+  if (enabled && !expires)
+    return <AccountLink hint="로그인하면 실시간 버스 도착 정보를 확인할 수 있어요." />;
   if (!check) return <small role="status">노선을 확인하고 있어요.</small>;
   if (check.state === "reference")
     return <small>정류장 순서는 {busAsOf} 확인 기준이에요. 출발 전 운행 정보를 확인하세요.</small>;

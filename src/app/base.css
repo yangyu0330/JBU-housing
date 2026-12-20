@@ -297,6 +297,79 @@ a {
 .header .btn-ghost {
   color: #455c6d;
 }
+.jbu-login,
+.jbu-signout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 10px;
+  min-height: 44px;
+  padding: 0 15px;
+  font-size: 14px;
+  font-weight: 670;
+  color: #191919;
+  background: #fee500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.jbu-login:hover {
+  background: #f8dc00;
+  color: #191919;
+}
+.jbu-signout {
+  background: var(--mint);
+  color: #056c61;
+}
+.jbu-login-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  font-size: 14px;
+  padding: 12px 14px;
+  background: #f3f8f7;
+  border-radius: 12px;
+  color: #254443;
+}
+@media (max-width: 850px) {
+  .header-in:has(.jbu-login, .jbu-signout) .header-campus {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  .header-in:has(.jbu-login, .jbu-signout) {
+    gap: 5px;
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 64px;
+    padding-block: 6px;
+  }
+  .header-in:has(.jbu-login, .jbu-signout) .badge {
+    display: none;
+  }
+  .header-actions:has(.jbu-login, .jbu-signout) {
+    gap: 4px;
+  }
+  .header-actions:has(.jbu-login, .jbu-signout) .btn-ghost {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .header-actions .jbu-login,
+  .header-actions .jbu-signout {
+    font-size: 13px;
+    padding-inline: 10px;
+    gap: 5px;
+  }
+}
+@media (max-width: 390px) {
+  .header-actions:has(.jbu-login, .jbu-signout) .btn-ghost {
+    font-size: 0;
+    gap: 0;
+    width: 40px;
+  }
+}
 .header .btn-ghost:last-child {
   margin-right: -8px;
 }

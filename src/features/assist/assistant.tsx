@@ -8,6 +8,7 @@ import type { RentalData, TermNo } from "@/domain/types";
 import { freshInput, type Pair, type Snapshot } from "../compare/model";
 import { sections, type Page } from "./launch";
 import { useAvailability } from "./use-ai";
+import { AccountLink } from "../account";
 import { comparisonFor, selectedDeals, singleRooms } from "./state";
 import type { Tools } from "./shared";
 import { Town } from "./town";
@@ -180,6 +181,7 @@ export default function Assistant({
             체험용 두 방 · 가격은 과거 계약 참고, 생활 조건은 예시예요.
           </small>
         )}
+        <AccountLink hint="로그인하면 조건 정리, 시간표 읽기와 실시간 안내를 쓸 수 있어요." />
         {access.pending ? (
           <small role="status">AI 연결 가능 여부 확인 중…</small>
         ) : !access.flags.text ? (

@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useInteractive } from "@/lib/use-interactive";
 import { Button } from "@/components/ui/button";
 import { Launch } from "../assist/launch";
+import { AccountLink } from "../account";
 import { Modal } from "@/components/ui/dialog";
 import { Campus } from "./campus";
 import { schoolUrl, campusPoint } from "@/config/shuttles";
@@ -66,7 +67,7 @@ export function Header({
             {demo ? (changed ? "예시 변경됨" : "학생 A 예시") : "내 조건"}
           </span>
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 header-actions">
           <Button
             disabled={!ready}
             variant="ghost"
@@ -83,6 +84,7 @@ export function Header({
               처음부터
             </Button>
           )}
+          <AccountLink />
         </div>
       </div>
     </header>

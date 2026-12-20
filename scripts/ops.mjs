@@ -30,7 +30,7 @@ async function run() {
     if (!existsSync("public/third-party-notices.txt")) bad.push("npm run notices");
     for (const key of Object.keys(process.env)) {
       if (
-        /^NEXT_PUBLIC_.*(?:OPENAI|PROXY_SECRET|SESSION_SECRET|USAGE_DB|REST_API_KEY|SERVICE_KEY|ODSAY)/.test(
+        /^NEXT_PUBLIC_.*(?:OPENAI|PROXY_SECRET|SESSION_SECRET|CLIENT_SECRET|USAGE_DB|REST_API_KEY|SERVICE_KEY|ODSAY)/.test(
           key,
         ) &&
         process.env[key]

@@ -1,4 +1,5 @@
 "use client";
+import { AccountProvider } from "../account";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { CircleAlert, RefreshCw } from "lucide-react";
@@ -714,5 +715,9 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
       </ScheduleContext>
     </DecisionLinks>
   );
-  return <AssistLink value={{ open: openAssistant }}>{content}</AssistLink>;
+  return (
+    <AccountProvider>
+      <AssistLink value={{ open: openAssistant }}>{content}</AssistLink>
+    </AccountProvider>
+  );
 }

@@ -159,6 +159,11 @@ export function releaseIssues(env: Environment = process.env) {
     if (!approved.has(source)) bad.push("JBU_APPROVED_SOURCES (" + source + ")");
   };
   requireSource("reference");
+  if (env.KAKAO_LOGIN_APP_ID || env.KAKAO_CLIENT_SECRET) {
+    if (!/^\d+$/.test(env.KAKAO_LOGIN_APP_ID ?? "")) bad.push("KAKAO_LOGIN_APP_ID");
+    if (!env.KAKAO_CLIENT_SECRET?.trim()) bad.push("KAKAO_CLIENT_SECRET");
+    if (!providers.places) bad.push("KAKAO_REST_API_KEY");
+  }
   for (const feed of ["room", "public", "route"] as const) {
     const key = "JBU_" + feed.toUpperCase() + "_FEED";
     const value = env[key]?.trim();

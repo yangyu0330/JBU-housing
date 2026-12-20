@@ -19,6 +19,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", upstream);
 });
 afterEach(() => {
+  Reflect.deleteProperty(globalThis, "__jbuLookups");
   upstream.mockReset();
   vi.useRealTimers();
   vi.unstubAllEnvs();
@@ -33,6 +34,14 @@ async function assertFailure(response: Response, status: number, code: string) {
   });
 }
 describe("P01 · 사용자 요청으로만 조회", () => {
+  it("한 분에 경로 6회 이후에는 제공자 호출 없이 제한한다", async () => {
+    for (let n = 0; n < 6; n++) {
+      upstream.mockResolvedValueOnce(Response.json({ result: { searchType: 0, path: [] } }));
+      expect((await transit(request(od))).status).toBe(200);
+    }
+    await assertFailure(await transit(request(od)), 429, "RATE_LIMITED");
+    expect(upstream).toHaveBeenCalledTimes(6);
+  });
   it("키 유무만 알리고 미설정 제공자에 요청하지 않는다", async () => {
     expect(await capabilities().json()).toEqual({ places: true, transit: true });
     vi.stubEnv("KAKAO_REST_API_KEY", "  ");
