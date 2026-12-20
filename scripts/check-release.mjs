@@ -1,20 +1,8 @@
+import { offlineEnv } from "./offline-env.mjs";
 import { spawnSync } from "node:child_process";
 
 // Run the local release tests even when the calling shell targets a dev server.
-const env = {
-  ...process.env,
-  NEXT_PUBLIC_KAKAO_MAP_JS_KEY: "",
-  KAKAO_REST_API_KEY: "",
-  ODSAY_API_KEY: "",
-  OPENAI_API_KEY: "",
-  JBU_AI_LIVE: "off",
-  JBU_ROOM_FEED: "off",
-  JBU_PUBLIC_FEED: "off",
-  JBU_ROUTE_FEED: "off",
-  JBU_ROUTE_SMOKE: "0",
-  JBU_HOUSING_SMOKE: "0",
-  GBIS_SERVICE_KEY: "",
-};
+const env = { ...process.env, ...offlineEnv() };
 delete env.PLAYWRIGHT_BASE_URL;
 
 function run(script, ...args) {
@@ -30,7 +18,7 @@ function run(script, ...args) {
 function browsers(mockMap) {
   const filter = mockMap ? "--grep" : "--grep-invert";
   const mode = mockMap ? "map" : "default";
-  for (const browser of ["chromium", "webkit"]) {
+  for (const browser of ["chromium", "firefox", "webkit"]) {
     run(
       "test:e2e",
       "--browser=" + browser,

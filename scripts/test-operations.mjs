@@ -1,3 +1,4 @@
+import { offlineEnv } from "./offline-env.mjs";
 import { randomBytes } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -9,7 +10,12 @@ import { Client } from "pg";
 const id = randomBytes(9).toString("hex");
 const name = "jbu-ops-test-" + id;
 const password = randomBytes(32).toString("base64url");
-const env = { ...process.env, POSTGRES_PASSWORD: password, POSTGRES_DB: "jbu_test" };
+const env = {
+  ...process.env,
+  ...offlineEnv(),
+  POSTGRES_PASSWORD: password,
+  POSTGRES_DB: "jbu_test",
+};
 for (const key of Object.keys(env))
   if (/^(JBU_|PG|NEXT_PUBLIC_|OPENAI_|KAKAO_|ODSAY_|GBIS_)/.test(key)) env[key] = "";
 const docker = (...args) =>

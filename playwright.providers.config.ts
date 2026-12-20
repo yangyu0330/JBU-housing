@@ -1,3 +1,4 @@
+import { offlineEnv } from "./scripts/offline-env.mjs";
 import { defineConfig } from "@playwright/test";
 
 // Run the production bundle with only the upstream HTTP boundary replaced.
@@ -13,6 +14,7 @@ export default defineConfig({
   reporter: "list",
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },
+    { name: "firefox", use: { browserName: "firefox" } },
     { name: "webkit", use: { browserName: "webkit" } },
   ],
   use: {
@@ -24,7 +26,7 @@ export default defineConfig({
   webServer: {
     command:
       "node --import ./tests/provider-fixture.mjs ./node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3191",
-    env: { JBU_ROUTE_FEED: "off" },
+    env: offlineEnv(),
     url: baseURL,
     reuseExistingServer: false,
     timeout: 90000,
