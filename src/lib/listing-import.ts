@@ -26,7 +26,7 @@ const providers = {
 } as const;
 
 // Keep a return link, never a fetch target. Drop tokens, marketing parameters
-// and fragment data. Only public property identifiers and map filters survive.
+// and fragment data. Do not retain map centres, coordinates or search filters.
 export function listingLink(raw: string) {
   if (!raw || raw.length > 1500 || /[\s\\\u0000-\u001f]/.test(raw) || !raw.startsWith("https://"))
     return null;
@@ -49,14 +49,16 @@ export function listingLink(raw: string) {
       )
     )
       return null;
+    if (/\d{1,3}\.\d{3,}\s*[,;:/@]\s*\d{1,3}\.\d{3,}/.test(decodeURIComponent(u.pathname)))
+      return null;
     u.hash = "";
     for (const name of [...u.searchParams.keys()]) {
       const value = u.searchParams.get(name) ?? "";
       if (
-        !/^(?:articleNo|articleId|atclNo|listingId|roomId|id|complexNo|ms|a|b|e|h|mid|bid|act|list_no)$/.test(
+        !/^(?:articleNo|articleId|atclNo|listingId|roomId|id|complexNo|mid|bid|act|list_no)$/.test(
           name,
         ) ||
-        !/^[a-zA-Z0-9:.,_-]{1,100}$/.test(value) ||
+        !/^[a-zA-Z0-9_-]{1,64}$/.test(value) ||
         u.searchParams.getAll(name).length !== 1
       )
         u.searchParams.delete(name);
@@ -73,7 +75,9 @@ export function listingLink(raw: string) {
       identity:
         host.endsWith("land.naver.com") && article && /^\d{6,15}$/.test(article)
           ? "naver-" + article
-          : u.href,
+          : host.endsWith("land.naver.com") && !article
+            ? null
+            : u.href,
     };
   } catch {
     return null;

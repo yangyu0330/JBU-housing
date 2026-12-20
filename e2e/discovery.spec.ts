@@ -75,6 +75,65 @@ async function open(page: Page, withBoard = true) {
   return dialog(page);
 }
 
+test("보관한 방 · 두 탭의 월세 및 관리비를 합치고 충돌·삭제를 덮어쓰지 않는다", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(90000);
+  const a = await open(page);
+  await click(a, "매물 가져오기");
+  await fill(
+    a,
+    "매물 내용",
+    "화정동 월세 500/45 관리비 5만원\nhttps://new.land.naver.com/rooms?articleNo=1234567890&ms=37.55555,126.55555,16",
+  );
+  await click(a, "조건 읽기");
+  await click(a, "이 기기에 보관");
+  await expect(a).toContainText("보관한 방 1개");
+  const raw = await page.evaluate(() => localStorage.getItem("jbu.imports.v1"));
+  expect(raw).toContain("1234567890");
+  expect(raw).not.toMatch(/37.55555|126.55555|ms=/);
+  const other = await context.newPage();
+  const b = await open(other);
+  await click(b, "매물 가져오기");
+  await click(b, "조건 확인·비교");
+  await fill(b, "월 관리비", "7");
+  await page.bringToFront();
+  await click(a, "조건 확인·비교");
+  await fill(a, "월세", "49");
+  await click(a, "보관한 조건 변경");
+  await expect(a).toContainText("보관한 방 1개");
+  await other.bringToFront();
+  await expect(field(b, "월세")).toHaveValue("49");
+  await expect(field(b, "월 관리비")).toHaveValue("7");
+  await expect(b).toContainText("다른 탭");
+  await expect(b).toContainText("합계 56만 원");
+  await expect(b).not.toContainText("내렸어요");
+  await click(b, "보관한 조건 변경");
+  await expect(b).toContainText("보관한 방 1개");
+  await click(b, "조건 확인·비교");
+  await fill(b, "월세", "52");
+  await page.bringToFront();
+  await click(a, "조건 확인·비교");
+  await expect(field(a, "월 관리비")).toHaveValue("7");
+  await fill(a, "월세", "50");
+  await click(a, "보관한 조건 변경");
+  await expect(a).toContainText("보관한 방 1개");
+  await other.bringToFront();
+  await expect(b).toContainText("같은 항목을 변경");
+  await expect(button(b, "보관한 조건 변경")).toBeDisabled();
+  await click(b, "내 수정 취소하고 최신 조건 열기");
+  await expect(field(b, "월세")).toHaveValue("50");
+  await page.bringToFront();
+  await click(a, "보관 삭제");
+  await click(dialog(page), "보관 삭제");
+  await other.bringToFront();
+  await expect(b).toContainText("다른 탭에서 이 방을 삭제");
+  await expect(button(b, "보관한 조건 변경")).toBeDisabled();
+  expect(await other.evaluate(() => localStorage.getItem("jbu.imports.v1"))).toBeNull();
+  await other.close();
+});
+
 test("잘못된 한도에서 이전 모집 글과 계약 사례를 선택할 수 없다", async ({ page }) => {
   const d = await open(page);
   await click(d, "예산");

@@ -9,13 +9,19 @@ import { shortWon, won } from "@/lib/format";
 import {
   listingFields,
   listingLink,
-  privateListing,
   savedFields,
   listingBlocks,
   splitListings,
   type ListingFields,
   type PrivateListing,
 } from "@/lib/listing-import";
+import {
+  changeListings,
+  decodeListings,
+  findListing,
+  listingsKey as key,
+  resolveListing,
+} from "@/lib/saved-listings";
 import { districts } from "@/lib/housing-market";
 import { campusRoute, directionsLink, isBusArea, type BusPick } from "@/lib/campus-buses";
 import { memoPoint, meters, stopPairs, stopRadius, type Coordinates } from "@/lib/nearby-stops";
@@ -62,13 +68,9 @@ function WalkEstimate({ point, bus }: { point: Coordinates; bus: BusPick }) {
     </div>
   );
 }
-const key = "jbu.imports.v1";
 function stored() {
   try {
-    return privateListing
-      .array()
-      .max(30)
-      .parse(JSON.parse(localStorage.getItem(key) ?? "[]"));
+    return decodeListings(localStorage.getItem(key));
   } catch {
     return [];
   }
@@ -77,14 +79,18 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
   const [text, setText] = useState("");
   const [url, setUrl] = useState("");
   const [saved, setSaved] = useState<PrivateListing[]>(stored);
-  const [removing, remove] = useState<string>();
-  const [draft, setDraft] = useState<ListingFields>();
+  const [removing, remove] = useState<PrivateListing>();
+  const [input, setDraft] = useState<ListingFields>();
+  const [base, setBase] = useState<PrivateListing>();
+  const [invalid, flag] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [revision, bump] = useState(0);
   const [hint, suggest] = useState<BusPick>();
   const [routeOpen, showRoute] = useState(false);
   const [queue, queueRooms] = useState<ReviewBlock[]>([]);
   const [position, advance] = useState(0);
   const [edit, setEdit] = useState<string>();
-  const [withFee, includeFee] = useState(false);
+  const [confirmedFee, includeFee] = useState<number | null>(null);
   const [message, notify] = useState("");
   const [problem, error] = useState("");
   const [busy, progress] = useState("");
@@ -97,7 +103,17 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
       if (event.key === key || !event.key) setSaved(stored());
     };
     window.addEventListener("storage", sync);
+    let mounted = true;
+    // Remove obsolete query parameters from already stored links as well.
+    void changeListings((rows) => rows)
+      .then(({ rows }) => {
+        if (mounted) setSaved(rows);
+      })
+      .catch(() => {
+        if (mounted) error("이 브라우저에서 보관한 방을 읽을 수 없어요. 지금 비교는 가능해요.");
+      });
     return () => {
+      mounted = false;
       pending.current?.abort();
       window.removeEventListener("storage", sync);
     };
@@ -111,26 +127,34 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
     setUrl("");
     notify("");
     error("");
-    includeFee(false);
+    includeFee(null);
+    setBase(undefined);
     setEdit(undefined);
   }
-  function keep(next: PrivateListing[]) {
+  async function keep(update: Parameters<typeof changeListings>[0]) {
+    if (writing) return false;
+    setWriting(true);
     try {
-      if (next.length) localStorage.setItem(key, JSON.stringify(next));
-      else localStorage.removeItem(key);
-      setSaved(next);
-      return true;
+      const result = await changeListings(update);
+      setSaved(result.rows);
+      error(result.error ?? "");
+      return !result.error;
     } catch {
       error("이 브라우저에서 보관할 수 없어요. 지금 비교는 가능해요.");
       return false;
+    } finally {
+      setWriting(false);
     }
   }
   function review(values: ListingFields, id?: string, bus?: BusPick) {
+    bump((n) => n + 1);
+    flag(false);
+    setBase(findListing(saved, values, id));
     setDraft(values);
     showRoute(false);
     suggest(bus);
     setEdit(id);
-    includeFee(false);
+    includeFee(null);
     error("");
     notify("");
     requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>("h3")?.focus());
@@ -251,23 +275,24 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
       }
     }
   }
-  const point = !edit && draft ? (queue[position]?.point ?? undefined) : undefined;
+  const point = !edit && input ? (queue[position]?.point ?? undefined) : undefined;
   function selectedBus() {
-    if (!draft?.area || !isBusArea(draft.area)) return;
-    if (hint?.area === draft.area) return hint;
-    return point ? stopPairs(draft.area, point)[0].pick : presetBus(draft.area);
+    if (!input?.area || !isBusArea(input.area)) return;
+    if (hint?.area === input.area) return hint;
+    return point ? stopPairs(input.area, point)[0].pick : presetBus(input.area);
   }
-  const bus = selectedBus();
+  const mine = input && { ...input, bus: selectedBus() };
+  const resolved = mine && resolveListing(saved, base, mine);
+  const draft = resolved?.draft;
+  const bus = resolved?.bus;
   const departure = bus && campusRoute(bus, "to");
   const identity = draft?.url ? listingLink(draft.url)?.identity : null;
-  const existing = saved.find((s) =>
-    edit ? s.id === edit : !!(identity && s.url && listingLink(s.url)?.identity === identity),
-  );
+  const existing = resolved?.current;
   const included = rooms.find(
     (r) => identity && r.imported?.url && listingLink(r.imported.url)?.identity === identity,
   );
   function checked() {
-    if (!draft || !validate(panel.current)) return;
+    if (!draft || resolved?.conflict || !validate(panel.current)) return;
     const result = listingFields.safeParse(draft);
     if (!result.success) {
       error("입력 범위를 확인해 주세요.");
@@ -282,16 +307,21 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
     }
     return result.data;
   }
-  function save() {
-    const fields = checked();
-    if (!fields) return;
-    if (!existing && saved.length >= 30) {
-      error("최대 30개까지 보관해요. 이전 방을 하나 지워 주세요.");
-      return;
-    }
-    const id = existing?.id ?? crypto.randomUUID?.() ?? String(Date.now());
-    const entry = { ...fields, bus, id, savedAt: new Date().toISOString() };
-    if (keep([entry, ...saved.filter((s) => s.id !== id)])) {
+  async function save() {
+    if (!mine || !checked()) return;
+    const kept = await keep((rows) => {
+      const latest = resolveListing(rows, base, mine);
+      if (latest.conflict) return latest.conflict;
+      if (!latest.current && rows.length >= 30)
+        return "최대 30개까지 보관해요. 이전 방을 하나 지워 주세요.";
+      const id =
+        latest.current?.id ??
+        crypto.randomUUID?.() ??
+        crypto.getRandomValues(new Uint32Array(4)).join("-");
+      const entry = { ...latest.draft, bus: latest.bus, id, savedAt: new Date().toISOString() };
+      return [entry, ...rows.filter((row) => row.id !== id)];
+    });
+    if (kept) {
       if (queue[position + 1]) {
         reviewBlock(queue, position + 1);
         notify("앞의 방을 보관했어요. 다음 방의 조건을 확인하세요.");
@@ -321,12 +351,12 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
     room.name = [fields.area, fields.type, shortWon(rentKrw)].filter(Boolean).join(" ");
     room.rentKrw = rentKrw;
     room.depositKrw = depositKrw;
-    room.monthlyBillsKrw = withFee ? feeKrw : null;
+    room.monthlyBillsKrw = confirmedFee === feeKrw ? feeKrw : null;
     if (months && months <= 36) room.spans = [presetSpan(firstYm + "-01", months)];
     choose(room, false);
   }
   function patch(fields: Partial<ListingFields>) {
-    if (draft) setDraft({ ...draft, ...fields });
+    if (input) setDraft({ ...input, ...fields });
     error("");
     notify("");
   }
@@ -338,6 +368,28 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
             가져온 조건 확인{queue.length > 1 && " · " + (position + 1) + " / " + queue.length}
           </h3>
           <ListingSource item={draft} />
+          {resolved?.conflict ? (
+            <div className="substack">
+              <p role="alert" className="warn">
+                {resolved.conflict}
+              </p>
+              {existing && (
+                <Button
+                  variant="outline"
+                  onClick={() => review(savedFields(existing), existing.id, existing.bus)}
+                >
+                  내 수정 취소하고 최신 조건 열기
+                </Button>
+              )}
+            </div>
+          ) : (
+            resolved?.updated && (
+              <p role="status" className="note">
+                다른 탭에서 변경한 조건과 이 탭에서 수정한 내용을 함께 표시했어요. 저장 전에 확인해
+                주세요.
+              </p>
+            )
+          )}
           {draft.minimumMonths && (
             <div className="substack">
               <small>최소 거주 기간을 확인하고 비교할 계약기간을 직접 입력하세요.</small>
@@ -350,7 +402,11 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
               </Button>
             </div>
           )}
-          <div className="fields">
+          <div
+            className="fields"
+            key={revision}
+            onChange={(event) => flag(!!event.currentTarget.querySelector("input:invalid"))}
+          >
             <Select
               label="동네"
               value={draft.area ?? ""}
@@ -405,11 +461,14 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
             />
           </div>
           {draft.feeKrw !== null && (
-            <CheckField checked={withFee} onCheck={includeFee}>
+            <CheckField
+              checked={confirmedFee === draft.feeKrw}
+              onCheck={(checked) => includeFee(checked ? draft.feeKrw : null)}
+            >
               월 관리비를 공과금 포함 예상액으로 사용
             </CheckField>
           )}
-          {draft.rentKrw !== null && draft.feeKrw !== null && (
+          {!invalid && !resolved?.conflict && draft.rentKrw !== null && draft.feeKrw !== null && (
             <strong>월세와 관리비 합계 {shortWon(draft.rentKrw + draft.feeKrw)}</strong>
           )}
           {draft.months === null && !draft.minimumMonths && (
@@ -418,7 +477,9 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
           {draft.months && draft.months > 36 && (
             <small>36개월을 넘는 기간은 다음 화면에서 직접 설정하세요.</small>
           )}
-          {existing?.rentKrw != null &&
+          {!invalid &&
+            !resolved?.conflict &&
+            existing?.rentKrw != null &&
             draft.rentKrw != null &&
             existing.rentKrw !== draft.rentKrw && (
               <p className="note">
@@ -449,7 +510,9 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
               )}
             </div>
           )}
-          {active && draft.area && <DealComparison fields={draft} />}
+          {active && !invalid && !resolved?.conflict && draft.area && (
+            <DealComparison fields={draft} />
+          )}
           {included && (
             <small>같은 링크가 비교에 있어요. 새 조건으로 담으면 별도 후보로 비교해요.</small>
           )}
@@ -458,12 +521,16 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
               {message}
             </p>
           )}
-          {problem && (
+          {problem && problem !== resolved?.conflict && (
             <p role="alert" className="error">
               {problem}
             </p>
           )}
-          <Button onClick={compare} aria-haspopup="dialog">
+          <Button
+            onClick={compare}
+            disabled={invalid || !!resolved?.conflict || writing}
+            aria-haspopup="dialog"
+          >
             {included ? "새 조건으로 비교" : "확인하고 비교하기"}
           </Button>
           {included && (
@@ -471,9 +538,13 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
               이미 담은 방 열기
             </Button>
           )}
-          <Button onClick={save} variant="secondary">
+          <Button
+            onClick={save}
+            disabled={invalid || !!resolved?.conflict || writing}
+            variant="secondary"
+          >
             <Bookmark />
-            {existing ? "보관한 조건 변경" : "이 기기에 보관"}
+            {base || existing ? "보관한 조건 변경" : "이 기기에 보관"}
             {queue[position + 1] && " 후 다음 방"}
           </Button>
           {queue[position + 1] && (
@@ -656,7 +727,7 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
                       <PencilLine />
                       조건 확인·비교
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => remove(s.id)}>
+                    <Button size="sm" variant="ghost" disabled={writing} onClick={() => remove(s)}>
                       <Trash2 />
                       보관 삭제
                     </Button>
@@ -670,7 +741,12 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
                   action="보관 삭제"
                   onClose={() => remove(undefined)}
                   onConfirm={() => {
-                    keep(saved.filter((s) => s.id !== removing));
+                    void keep((rows) => {
+                      const current = rows.find((row) => row.id === removing.id);
+                      if (current && JSON.stringify(current) !== JSON.stringify(removing))
+                        return "다른 탭에서 변경한 방이에요. 확인하고 다시 삭제해 주세요.";
+                      return rows.filter((row) => row.id !== removing.id);
+                    });
                     remove(undefined);
                   }}
                 />
