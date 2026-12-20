@@ -1,9 +1,11 @@
-import { WebSocket } from "undici";
+import { requestDigest } from "../usage";
+import { guardVisit } from "./visits";
+import { visitLimit } from "./live-control";
 import { z } from "zod";
 import { focusLabels, questions, type VisitRequest } from "@/lib/ai";
 import { AiFailure, openai, type ProviderContext } from "./gateway";
 
-export const visitLimit = 180;
+export { visitLimit };
 const answer = z.object({
   session: z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]{6,256}$/) }),
   transport: z.object({ type: z.literal("webrtc"), sdp: z.string().min(1).max(60_000) }),
@@ -57,70 +59,36 @@ export function liveBody(req: VisitRequest) {
   };
 }
 
-// A sideband provides a second stop timer on a long-running Node host. Ignore all
-// reflected audio and transcript data. Never expose the privileged connection to a client.
-function watch(id: string, { key, signal }: ProviderContext) {
-  return new Promise<void>((resolve, reject) => {
-    const socket = new WebSocket(
-      "wss://api.openai.com/v1/live/sessions/" + encodeURIComponent(id) + "/attach",
-      { headers: { Authorization: "Bearer " + key } },
-    );
-    let connected = false,
-      closing = false;
-    const init = setTimeout(stop, 6000);
-    const limit = setTimeout(stop, visitLimit * 1000);
-    let final: ReturnType<typeof setTimeout> | undefined;
-    function release() {
-      clearTimeout(init);
-      clearTimeout(limit);
-      clearTimeout(final);
-      signal.removeEventListener("abort", stop);
-      if (!connected) reject(new AiFailure("UNAVAILABLE"));
-    }
-    function stop() {
-      if (closing) return;
-      closing = true;
-      if (socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ type: "session.close" }));
-        final = setTimeout(() => socket.close(), 2500);
-      } else {
-        release();
-        socket.close();
-      }
-    }
-    socket.onopen = () => {
-      if (closing || signal.aborted) {
-        socket.close();
-        release();
-        return;
-      }
-      connected = true;
-      clearTimeout(init);
-      signal.removeEventListener("abort", stop);
-      resolve();
-    };
-    socket.onmessage = (event) => {
-      if (typeof event.data !== "string" || event.data.length > 16_000) return;
-      try {
-        const msg = JSON.parse(event.data);
-        if (msg.type === "session.closed") {
-          release();
-          socket.close();
-        } else if (msg.type === "session.usage.updated" && msg.usage?.seconds >= visitLimit) stop();
-      } catch {
-        /* Ignore non-control events. */
-      }
-    };
-    socket.onclose = release;
-    socket.onerror = stop;
-    signal.addEventListener("abort", stop, { once: true });
-    if (signal.aborted) stop();
-  });
-}
 export async function startVisit(req: VisitRequest, ctx: ProviderContext) {
-  const res = answer.safeParse(await openai("live/sessions", liveBody(req), ctx));
-  if (!res.success || !res.data.transport.sdp.startsWith("v=0"))
+  const { signal, key } = ctx;
+  const owner = ctx.owner ?? { subject: requestDigest(req.requestId), shared: false };
+  const deadline = Date.now() + visitLimit * 1000;
+  signal.throwIfAborted();
+  // Once creation has started, give it a short independent timeout. Even if
+  // the browser leaves, we need the returned ID to close the remote visit.
+  const value = await openai("live/sessions", liveBody(req), {
+    key,
+    signal: AbortSignal.timeout(12000),
+  });
+  const res = answer.safeParse(value);
+  if (!res.success || !res.data.transport.sdp.startsWith("v=0")) {
+    const known = answer.pick({ session: true }).safeParse(value);
+    if (known.success)
+      void guardVisit(
+        owner,
+        req.requestId,
+        known.data.session.id,
+        key,
+        Date.now(),
+        AbortSignal.abort(),
+      ).catch(() => {});
     throw new AiFailure("UPSTREAM_INVALID");
-  await watch(res.data.session.id, ctx);
-  return { requestId: req.requestId, answerSdp: res.data.transport.sdp, maxSeconds: visitLimit };
+  }
+  const ready = await guardVisit(owner, req.requestId, res.data.session.id, key, deadline, signal);
+  if (!ready) throw new AiFailure("UNAVAILABLE");
+  return {
+    requestId: req.requestId,
+    answerSdp: res.data.transport.sdp,
+    maxSeconds: Math.max(1, Math.min(visitLimit, Math.ceil((deadline - Date.now()) / 1000))),
+  };
 }

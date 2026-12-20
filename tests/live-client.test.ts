@@ -32,6 +32,7 @@ function example() {
     readyState: "open",
     send: vi.fn(),
     close: vi.fn(),
+    onclose: null as (() => void) | null,
     onmessage: null as null | ((e: { data: string }) => void),
   };
   const emit = (data: object) => dc.onmessage?.({ data: JSON.stringify(data) });
@@ -65,7 +66,12 @@ function example() {
       close = close;
     },
   );
+  const stopping = vi.fn();
   vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    if (_url === "/api/ai/visits/stop") {
+      stopping(init);
+      return Response.json({ requested: true }, { status: 202 });
+    }
     const req = JSON.parse(String(init.body));
     return Response.json(
       { requestId: req.requestId, answerSdp: "mock-answer", maxSeconds: 180 },
@@ -79,7 +85,7 @@ function example() {
     video as unknown as HTMLVideoElement,
     fn,
   );
-  return { visit, hardware, mic, cam, video, emit, dc, sender, close, fn };
+  return { visit, stopping, hardware, mic, cam, video, emit, dc, sender, close, fn };
 }
 beforeEach(() => {
   vi.useFakeTimers();
@@ -131,12 +137,32 @@ describe("현장 안내와 장치 수명", () => {
     expect(ex.close).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
   });
+  it("데이터 채널 유실 시 두 기기를 끄고 한 번만 별도 종료를 보낸다", async () => {
+    const ex = example();
+    await ex.visit.start();
+    await ex.visit.camera();
+    ex.dc.readyState = "closed";
+    ex.dc.onclose?.();
+    ex.visit.stop();
+    expect(ex.mic.t.stop).toHaveBeenCalledOnce();
+    expect(ex.cam.t.stop).toHaveBeenCalledOnce();
+    expect(ex.stopping).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        method: "POST",
+        keepalive: true,
+        body: expect.stringMatching(/^\{"requestId":"[a-f0-9-]+"\}$/),
+      }),
+    );
+    expect(ex.close).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it("서버가 먼저 종료하면 종료 이벤트를 다시 보내지 않는다", async () => {
     const ex = example();
     await ex.visit.start();
     ex.emit({ type: "session.closed" });
     ex.visit.stop();
     expect(ex.dc.send).not.toHaveBeenCalled();
+    expect(ex.stopping).not.toHaveBeenCalled();
     expect(ex.mic.t.stop).toHaveBeenCalledOnce();
     expect(ex.close).toHaveBeenCalledOnce();
     expect(ex.fn.closed).toHaveBeenCalledOnce();

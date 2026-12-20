@@ -13,6 +13,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "smoke:live": "node --env-file-if-exists=.env.local scripts/smoke-live.mjs",
     "smoke:openai": "node --env-file-if-exists=.env.local scripts/smoke-openai.mjs",
     "test:operations": "node scripts/test-operations.mjs",
     "test:replicas": "node scripts/test-operations.mjs --app",

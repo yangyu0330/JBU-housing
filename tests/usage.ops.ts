@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, beforeEach, afterEach, afterAll, describe, it, expect, vi } from "vitest";
 import { usagePool } from "@/server/usage-db";
+import { rememberVisit, bringForward, claimDue, confirmVisit } from "@/server/ai/live-guard";
 import { reserveShared } from "@/server/usage";
 const user = "pseudonymous-actor";
 const reserve = (id: string = randomUUID(), who = user) => reserveShared("ai", who, "draft", id);
@@ -86,6 +87,27 @@ describe("운영 데이터베이스", () => {
     expect(await reserve()).toBeNull();
     vi.stubEnv("JBU_AI_DAY_MICRO_USD", "0");
     expect(await reserve()).toBe("NOT_CONFIGURED");
+  });
+  it("서버가 사라져도 종료 대기열은 남고 두 작업자 중 한 곳에서만 처리한다", async () => {
+    const row = { provider_id: "mock_provider", subject: user, request_id: "hash_of_request" };
+    await rememberVisit(row, 180000);
+    expect(await claimDue()).toEqual([]);
+    await bringForward("other", row.request_id, false);
+    expect(await claimDue()).toEqual([]);
+    await bringForward(user, row.request_id, false);
+    expect((await Promise.all([claimDue(), claimDue()])).flat()).toEqual([row]);
+    expect(await claimDue()).toEqual([]);
+    await sql("UPDATE jbu_ops.live_guard SET retry_at=statement_timestamp()-interval '1 second'");
+    expect(await claimDue()).toEqual([row]);
+    await confirmVisit(row);
+    expect((await sql("SELECT * FROM jbu_ops.live_guard")).rowCount).toBe(0);
+    await rememberVisit(row, 0);
+    await sql("UPDATE jbu_ops.live_guard SET deadline=statement_timestamp()-interval '7 minutes'");
+    const alert = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await claimDue()).toEqual([]);
+    expect(alert).toHaveBeenCalledExactlyOnceWith(
+      '{"event":"jbu.live.unconfirmed_expired","count":1}',
+    );
   });
   it("저장 실패 후에는 선점을 허용하지 않고 롤백한다", async () => {
     const fault = vi.spyOn(console, "error").mockImplementation(() => {});

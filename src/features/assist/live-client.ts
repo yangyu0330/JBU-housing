@@ -24,6 +24,24 @@ export function liveVisit(
   const controller = new AbortController();
   let mic: MediaStreamTrack | undefined, cam: MediaStreamTrack | undefined;
   let transceiver: RTCRtpTransceiver | undefined;
+  let visitId: string | undefined;
+  let released = false;
+  function stopOnServer() {
+    if (!visitId) return;
+    // A lost data channel cannot carry session.close. This small same-origin
+    // request may finish during pagehide. The server deadline stays independent.
+    const body = JSON.stringify({ requestId: visitId });
+    visitId = undefined;
+    void fetch("/api/ai/visits/stop", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-jbu-csrf": access.csrf },
+      body,
+      credentials: "same-origin",
+      keepalive: true,
+      cache: "no-store",
+      redirect: "error",
+    }).catch(() => {});
+  }
   let ended = false,
     ready = false,
     cameraGeneration = 0;
@@ -57,6 +75,8 @@ export function liveVisit(
     }
   }
   function release() {
+    if (released) return;
+    released = true;
     clearTimeout(hardClose);
     dc.onmessage = null;
     dc.onclose = null;
@@ -84,6 +104,7 @@ export function liveVisit(
         release();
       }
     } else release();
+    if (!remote) stopOnServer();
     fn.closed();
     if (message) fn.error(message);
   }
@@ -129,7 +150,8 @@ export function liveVisit(
   }
   dc.onmessage = onMessage;
   dc.onclose = () => {
-    if (!ended) stop(errorMessages.UNAVAILABLE, true);
+    if (!ended) stop(errorMessages.UNAVAILABLE);
+    else release();
   };
   pc.ontrack = (e) => {
     if (ended || e.track.kind !== "audio") return;
@@ -174,7 +196,11 @@ export function liveVisit(
         { focus, mode: transceiver ? "cameraReady" : "voice", offerSdp: offer.sdp },
         controller.signal,
       );
-      if (ended) return;
+      visitId = result.requestId;
+      if (ended) {
+        stopOnServer();
+        return;
+      }
       seconds = Math.min(result.maxSeconds, access.flags.maxVisitSeconds);
       await pc.setRemoteDescription({ type: "answer", sdp: result.answerSdp });
     } catch (e) {

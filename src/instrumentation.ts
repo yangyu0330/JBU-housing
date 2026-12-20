@@ -1,6 +1,10 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NEXT_PHASE === "phase-production-build")
     return;
+  if (process.env.JBU_DEPLOYMENT === "public") {
+    const { startOperations } = await import("./server/ai/visits");
+    startOperations();
+  }
   const mode = process.env.JBU_ROOM_FEED;
   // A long-lived npm start server keeps the list up to date even between visits.
   // Short-lived runtimes, dev and tests can just fetch on first use.

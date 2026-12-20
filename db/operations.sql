@@ -22,4 +22,16 @@ CREATE TABLE IF NOT EXISTS jbu_ops.reservation (
   PRIMARY KEY(service,subject,request_id)
 );
 CREATE INDEX IF NOT EXISTS idx_jbu_reservation_time ON jbu_ops.reservation(service,created_at);
+-- A short-lived private work queue for crash recovery. Delete on final
+-- acknowledgement or retention timeout. The remote identifier is server-only.
+CREATE TABLE IF NOT EXISTS jbu_ops.live_guard (
+  subject varchar(43) NOT NULL,
+  request_id varchar(64) NOT NULL,
+  provider_id varchar(256) NOT NULL CHECK (length(provider_id) >= 6 AND provider_id ~ '^[A-Za-z0-9_-]+$'),
+  deadline timestamptz NOT NULL,
+  retry_at timestamptz NOT NULL,
+  attempts integer NOT NULL DEFAULT 0,
+  PRIMARY KEY(subject,request_id)
+);
+CREATE INDEX IF NOT EXISTS idx_jbu_guard_retry ON jbu_ops.live_guard(retry_at);
 COMMIT;

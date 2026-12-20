@@ -35,9 +35,11 @@ export function LivePanel({
     };
     document.addEventListener("visibilitychange", hide);
     window.addEventListener("pagehide", stop);
+    document.addEventListener("freeze", stop);
     return () => {
       document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("pagehide", stop);
+      document.removeEventListener("freeze", stop);
       const live = handle.current;
       handle.current = null;
       live?.stop();

@@ -164,6 +164,7 @@ export const visitRequest = z.strictObject({
   offerSdp: z.string().min(1).max(60_000),
 });
 export type VisitRequest = z.infer<typeof visitRequest>;
+export const visitStop = z.strictObject({ requestId: id });
 export const visitAnswer = z.strictObject({
   requestId: id,
   answerSdp: z.string().min(1).max(60_000),

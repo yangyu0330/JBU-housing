@@ -1,6 +1,7 @@
 import { actorFor, publicSession, validCsrf } from "../access";
 import { aiBudget, type Usage } from "../deployment";
-import { reserveShared } from "../usage";
+import type { VisitOwner } from "./live-control";
+import { requestDigest, reserveShared } from "../usage";
 import { randomBytes } from "node:crypto";
 import type { ZodType } from "zod";
 import { disabledAi, type AiErrorCode, type DraftRequest, type VisitRequest } from "@/lib/ai";
@@ -183,7 +184,33 @@ function reserve(s: Session, pool: Limits, now: number, req: DraftRequest | Visi
   }
 }
 
-export type ProviderContext = { key: string; signal: AbortSignal };
+function visitOwner(c: NonNullable<ReturnType<typeof context>>): VisitOwner {
+  return "subject" in c
+    ? { shared: true, subject: c.subject }
+    : { shared: false, subject: requestDigest(c.id) };
+}
+// Closing a visit is never billed. It stays available when new calls are
+// paused or the spending cap was reached. Only stop the caller's own request.
+export async function stopRequest(
+  request: Request,
+  schema: ZodType<{ requestId: string }>,
+  stop: (owner: VisitOwner, requestId: string) => Promise<void>,
+) {
+  const c = context(request);
+  if (!c) return failure("FORBIDDEN");
+  if (!c.existing) return failure("SESSION_REQUIRED");
+  if (!validCsrf(request, c.token)) return failure("FORBIDDEN");
+  if (!jsonMedia(request)) return failure("UNSUPPORTED_MEDIA");
+  try {
+    const data = schema.safeParse(await readJson(request, 512, request.signal, 2500));
+    if (!data.success) return failure("INVALID_INPUT");
+    await stop(visitOwner(c), data.data.requestId);
+    return reply({ requested: true }, 202);
+  } catch (e) {
+    return failure(e instanceof BodyFailure ? e.code : "UNAVAILABLE");
+  }
+}
+export type ProviderContext = { key: string; signal: AbortSignal; owner?: VisitOwner };
 export async function handle<T extends DraftRequest | VisitRequest>(
   request: Request,
   schema: ZodType<T>,
@@ -210,7 +237,10 @@ export async function handle<T extends DraftRequest | VisitRequest>(
       signal.throwIfAborted();
     } else if (c.session) reserve(c.session, c.pool, Date.now(), input.data);
     else return failure("SESSION_REQUIRED");
-    return reply(await run(input.data, { key: c.key, signal }), live ? 201 : 200);
+    return reply(
+      await run(input.data, { key: c.key, signal, owner: visitOwner(c) }),
+      live ? 201 : 200,
+    );
   } catch (e) {
     if (signal.aborted) return failure("UPSTREAM_TIMEOUT");
     return failure(e instanceof AiFailure || e instanceof BodyFailure ? e.code : "UNAVAILABLE");
