@@ -159,10 +159,21 @@ export const visitAnswer = z.strictObject({
   maxSeconds: z.int().min(1).max(180),
 });
 
-export function hasPrivateText(s: string) {
-  return /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+|(?:^|\D)0(?:1[016789]|2|[3-6][1-5])[-. ]?\d{3,4}[-. ]?\d{4}(?:$|\D)|\d{6}[- ]?[1-8]\d{6}|[가-힣\d]+(?:대로|로|길)\s*\d+(?:-\d+)?\s*(?:번지|동|호|에서|까지|번길|[.,]|$)|학번(?:은|이|은요)?\s*[:：-]?\s*\d{6,12}|\d{1,4}\s*동\s*\d{1,5}\s*호|sk-(?:proj-)?[A-Za-z0-9_-]{20,})/i.test(
-    s,
-  );
+// Normalize full-width digits, invisible separators and common copied dashes
+// before checking. This is a preflight guard, not a claim of anonymization.
+const personalPatterns = [
+  /https?:\/\/|www\.|[\w.+-]+@[\w.-]+|sk-(?:proj-)?[A-Za-z0-9_-]{20,}/i,
+  /(?:^|\D)(?:\+?82[-. ]?(?:\(0\)[-. ]?)?|0)(?:1[016789]|2|[3-6][1-5])(?:[-. ]*\d){7,8}(?!\d)/u,
+  /\d{6}[- ]?[1-8]\d{6}|(?:학\s*번|학생\s*(?:번호|ID)|주민\s*번호)(?:은|이|은요|는)?\s*[:：#-]?\s*\d(?:[- ]?\d){5,12}/iu,
+  /[가-힣\d]+(?:대로|로|길)\s*\d+(?:-\d+)?\s*(?:번길|번지|동|호|에서|까지|으로|입니다|이에요|에요|근처|[,.](?!\d)|$)/u,
+  /[가-힣]{1,10}(?:동|읍|면|리)\s+(?:산\s*)?\d{1,5}(?:-\d{1,5}|번지)|\d{1,4}\s*동\s*\d{1,5}\s*호/u,
+];
+export function hasPrivateText(value: string) {
+  const normalized = value
+    .normalize("NFKC")
+    .replace(/[\u200b-\u200f\u2060\ufeff]/gu, "")
+    .replace(/[‐‑‒–—―−]/gu, "-");
+  return personalPatterns.some((rule) => rule.test(normalized));
 }
 export const errorMessages = {
   INVALID_INPUT: "입력을 확인해 주세요. 학번·연락처·상세 주소·링크는 빼 주세요.",

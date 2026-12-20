@@ -173,39 +173,64 @@ function timeIsSupported(raw: string, day: number, start: number, end: number, o
     return times.some((n, j) => j % 2 === 0 && n === start && times[j + 1] === end);
   });
 }
-// Accept only a direct statement for a recurring price or a free item. A phrase
-// extracted from a conditional, a different item or an old price is insufficient.
+// A quote that omits an eligibility condition, a past price or a later
+// correction is not evidence of an unconditional monthly charge.
 const compactOffer = (s: string) =>
   s
+    .normalize("NFKC")
     .replace(/\s/g, "")
-    .replace(/^네[,!.]?/, "")
+    .replace(/^(?:네|예)[,!.]?/, "")
     .replace(/[.!]+$/, "");
+
+function internetTerms(s: string) {
+  return s.replace(
+    /(?:인터넷|와이파이|wi-?fi)(?:이용료|요금|사용료|비용)?(?:으로|까지|은|는|이|가|도)?/i,
+    "인터넷",
+  );
+}
 function roomInternetPrice(raw: string, excerpt: string) {
-  const line = compactOffer(excerpt);
-  return (
-    compactOffer(raw) === line &&
-    /^(?:이|한)?(?:방전체|호실전체|세대당)(?:은|는|의|에)?(?:인터넷|와이파이|wi-?fi)(?:이용료|요금|사용료|비용)?(?:은|는|이|가)?(?:매달|매월|월|한달)(?:에)?[\d.,만천]+원(?:별도|추가)?(?:씩)?(?:입니다|이에요|예요)?$/i.test(
-      line,
-    )
+  if (compactOffer(raw) !== compactOffer(excerpt)) return false;
+  const line = internetTerms(compactOffer(excerpt))
+    .replace(/^(매월|매달|한달에)/, "월")
+    .replace(/^(월)?(?:이|한)?(?:방전체|호실전체|세대당)(?:은|는|의|에)?/, "$1방전체")
+    .replace(/(?:매월|매달|한달|월)에?/, "월")
+    .replace(/[\d.,만천]+원/, "금액");
+  return /^(?:방전체인터넷월|월방전체인터넷)금액(?:별도|추가)?(?:씩)?(?:입니다|이에요|예요|(?:을|를)?(?:내시면|납부하시면)(?:돼요|됩니다)|(?:을|를)?(?:냅니다|납부해요|내요))?$/.test(
+    line,
   );
 }
 function freeTenantDesk(raw: string, excerpt: string) {
   const line = compactOffer(excerpt);
-  return (
-    compactOffer(raw) === line &&
-    /^(?:(?:입주자|입주하시는분|세입자)(?:에게|께|는|은)?)?책상(?:은|이|을)?(?:무료|무상)(?:로|으로)?(?:제공(?:합니다|됩니다|돼요|입니다|이에요|해요)?|(?:쓸|사용할)수있(?:어요|습니다)|사용가능(?:합니다|해요)?)$/.test(
-      line,
+  if (compactOffer(raw) !== line) return false;
+  const statement = line
+    .replace(
+      /^(?:모든)?(?:입주자|입주하시는분|입주하는분|계약하는분|계약자|세입자)(?:에게|께|는|은|라면)?(?:누구나|누구든지?|모두)?/,
+      "",
     )
+    .replace(/^책상(?:은|이|을)?(?:무료|무상|공짜)(?:로|으로)?/, "무상책상");
+  return /^무상책상(?:제공(?:합니다|됩니다|돼요|입니다|이에요|해요|해드립니다)?|(?:쓸|사용할|이용할)수있(?:어요|습니다)|(?:쓰셔도|사용하셔도|이용하셔도)(?:됩니다|돼요)|사용가능(?:합니다|해요)?)$/.test(
+    statement,
   );
 }
 function explicitInternetInclusion(excerpt: string) {
-  const line = compactOffer(excerpt)
-    .replace(/^(?:이방|방전체|호실전체)(?:은|의|에)?/, "")
-    .replace(/(?:인터넷|와이파이|wi-?fi)(?:이용료|요금|사용료)?(?:은|는|이|가|도)?/i, "인터넷");
+  const line = internetTerms(
+    compactOffer(excerpt).replace(/^(?:이방|방전체|호실전체)(?:은|의|에)?/, ""),
+  );
   return (
-    /^(?:인터넷(?:매달|매월)?관리비에|관리비에인터넷)포함(?:돼요|됩니다|이에요|되어있어요|입니다|되어있습니다)?$/.test(
+    /^(?:인터넷(?:매달|매월)?관리비에|관리비에인터넷)(?:다|전부|모두)?포함(?:돼요|됩니다|이에요|(?:되어|돼)있(?:어요|습니다)|입니다)?$/.test(
       line,
     ) || /^인터넷관리비에들어있고별도납부는없(?:어요|습니다)$/.test(line)
+  );
+}
+function ownDeskPurchase(raw: string, excerpt: string) {
+  if (compactOffer(raw) !== compactOffer(excerpt)) return false;
+  const line = compactOffer(excerpt);
+  return (
+    /(?:제가|직접|내가|본인)/.test(line) &&
+    /구매|구입|[사샀살](?:야|요|려|게|겠|기로|고|을|아|어|다|지|래)/.test(line) &&
+    !/매달|매월|월\d|렌탈|대여|할부|의자|가구|설치|조립|배송|판매|당근|대신|추천|경우|라면|예정가|대략|정도|한도|이하|이상|부터|까지|안사|못사|필요없|없이|취소|안해|들었|견적/.test(
+      line,
+    )
   );
 }
 
@@ -304,9 +329,7 @@ function verifyDraft(p: AiPreview, req: DraftRequest) {
     d.amountKrw === null &&
     ["unit", "scope", "unclear"].includes(d.issue) &&
     /^[.!\s]*$/.test(later) &&
-    /^인터넷(?:요금)?(?:은|는|이|가)?관리비에포함(?:돼요|됩니다|이에요|되어있어요|입니다)[.!]?$/.test(
-      fragment.replace(/\s/g, ""),
-    )
+    explicitInternetInclusion(fragment)
   )
     d.issue = "none";
   if (
@@ -333,15 +356,18 @@ function verifyDraft(p: AiPreview, req: DraftRequest) {
     if (/첫\s*달|이번\s*달|한\s*달만|개월만|할인|기간\s*한정|설치비|일시금|가입비/.test(raw))
       throw new AiFailure("NEEDS_REVIEW");
     if (d.field === "desk") {
-      if (
-        !/(?:제가|직접|내가|본인)/.test(fragment) ||
-        !/구매|구입|[사샀살](?:야|요|려|게|겠|기로|고|을|아|어|다|지|래)/.test(fragment) ||
-        /매달|매월|월\s*\d|렌탈/.test(fragment)
-      )
-        throw new AiFailure("NEEDS_REVIEW");
+      if (!ownDeskPurchase(raw, fragment)) throw new AiFailure("NEEDS_REVIEW");
       if (d.frequency !== "once" || d.scope === "room") throw new AiFailure("NEEDS_REVIEW");
       d.scope = "person";
     } else if (d.field === "internet" || d.field === "bills") {
+      if (
+        d.field === "bills" &&
+        (compactOffer(raw) !== compactOffer(fragment) ||
+          /처음|첫|이후|일부|인상|감면|감액|선납|별도|추가|할인|계절|겨울|여름|예전|평균|가량|정도|까지|부터|예정|이상|이하|넘|변동|가능|따라|경우|별개|미포함|포함안|따로/.test(
+            compactOffer(raw),
+          ))
+      )
+        throw new AiFailure("NEEDS_REVIEW");
       if (d.field === "internet" && !roomInternetPrice(raw, fragment))
         throw new AiFailure("NEEDS_REVIEW");
       if (
@@ -355,7 +381,10 @@ function verifyDraft(p: AiPreview, req: DraftRequest) {
       else d.scope = "unknown";
     } else if (
       d.field === "travel" &&
-      /편도|할증|차액|추가|정기권|인\s*합계|두\s*명|매달/.test(fragment)
+      (compactOffer(raw) !== compactOffer(fragment) ||
+        /편도|할증|차액|추가|정기권|인\s*합계|두\s*명|매달|할인|특가|기간|이상|이하|부터|정도|유동|예전|예정|인상|넘지|대략|미만|주말/.test(
+          fragment,
+        ))
     )
       throw new AiFailure("NEEDS_REVIEW");
     else if (d.field !== "travel" || d.frequency !== "roundTrip")
@@ -368,7 +397,11 @@ function verifyDraft(p: AiPreview, req: DraftRequest) {
     if (
       d.field !== "internet" ||
       !explicitInternetInclusion(fragment) ||
-      (prefix && !/[.!]$/.test(prefix) && !/^네[,]?$/.test(prefix)) ||
+      (prefix &&
+        !/^(?:네|예)[,!.]?$/.test(prefix) &&
+        !(
+          /(?:아니|정정|잘못|그건).{0,18}주차(?:비|요금|료).{0,9}[.!]$/.test(prefix) && d.correction
+        )) ||
       !/^[.!\s]*$/.test(later) ||
       /이번달|첫달|개월|한시|동안만|대여|일부|신청|설치비|조건|선착순/.test(raw.replace(/\s/g, ""))
     )

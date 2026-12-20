@@ -162,6 +162,11 @@ describe("OpenAI 연결 경계", () => {
       "mail@example.invalid",
       "101동 302호",
       "테스트로 17번지",
+      "가상길 １７−５호",
+      "학\u200b번 2099-12345",
+      "가상동 254-1에서 출발해요.",
+      "+82 10 0000 0000",
+      "０１０－００００－００００",
     ]) {
       expect(hasPrivateText(text)).toBe(true);
       await expect(
@@ -372,6 +377,34 @@ describe("응답 구조와 증거", () => {
       expect(preview(included, { excerpt: text }).draft).toMatchObject({ claim: "included" });
     }
   });
+  it("인터넷 비용과 책상 혜택이 명확한 자연스러운 문장만 금액으로 제안한다", () => {
+    for (const [fixture, text, expected] of [
+      [correction, "관리비에 인터넷 비용까지 다 포함돼 있어요.", 0],
+      [correction, "관리비에 와이파이 이용료도 모두 포함됩니다.", 0],
+      [extra, "매월 방 전체 인터넷 요금으로 2만 원을 내시면 돼요.", 20000],
+      [extra, "매달 한 호실 전체의 와이파이 요금으로 20,000원을 납부해요.", 20000],
+    ] as const) {
+      const ex = structuredClone(fixture);
+      ex.browserRequest.source.text = text;
+      const p = preview(ex, { excerpt: text });
+      if (p.task !== "answer") throw Error();
+      expect(costPatch("internet", p.draft), text).toEqual({ internet: expected });
+    }
+    for (const [fixture, text] of [
+      [correction, "관리비에 와이파이 비용의 일부까지 포함돼 있어요."],
+      [correction, "인터넷은 관리비에 포함됩니다. 다만 별도 추가요금이 있어요."],
+      [extra, "매월 방 전체 인터넷 이용료는 최대 2만원입니다."],
+      [extra, "이 방 전체 인터넷 요금은 월 2만원일 것 같아요."],
+      [desk, "제가 책상 조립비로 6만 원을 내고 직접 구매합니다."],
+    ] as const) {
+      const ex = structuredClone(fixture);
+      ex.browserRequest.source.text = text;
+      expect(() => preview(ex, { excerpt: text }), text).toThrow("NEEDS_REVIEW");
+    }
+    const ex = structuredClone(correction);
+    ex.browserRequest.source.text = "이번 행사 당첨자 안내입니다. 인터넷은 관리비에 포함돼요.";
+    expect(() => preview(ex, { excerpt: "인터넷은 관리비에 포함돼요." })).toThrow("NEEDS_REVIEW");
+  });
   it("무상으로 확인된 책상만 비용 0원 후보", () => {
     const check = (excerpt: string) => {
       const ex = structuredClone(desk);
@@ -386,6 +419,9 @@ describe("응답 구조와 증거", () => {
     };
     for (const raw of [
       "책상은 제공됩니다.",
+      "책상 조립만 무료로 제공됩니다.",
+      "책상은 무상으로 제공될지 몰라요.",
+      "계약하는 분 중 두 분은 책상을 공짜로 쓰셔도 됩니다.",
       "책상 대신 의자를 무료로 제공해요.",
       "입주자 책상은 선착순으로 무료 제공됩니다.",
       "예전에는 책상을 무상으로 제공했어요.",
@@ -393,9 +429,15 @@ describe("응답 구조와 증거", () => {
       "책상은 1개월 동안만 무료 제공됩니다.",
     ])
       expect(() => check(raw)).toThrow("NEEDS_REVIEW");
-    const p = check("입주자 책상은 무료로 제공됩니다.");
-    if (p.task !== "answer") throw Error();
-    expect(costPatch("desk", p.draft)).toEqual({ desk: 0 });
+    for (const text of [
+      "입주자 책상은 무료로 제공됩니다.",
+      "계약하는 분 누구든 책상은 공짜로 쓰셔도 됩니다.",
+      "세입자라면 누구나 책상을 무료로 이용하셔도 돼요.",
+    ]) {
+      const p = check(text);
+      if (p.task !== "answer") throw Error();
+      expect(costPatch("desk", p.draft), text).toEqual({ desk: 0 });
+    }
   });
   it("연결 조사로 이어지는 도로명과 학번을 송신 전에 차단", async () => {
     for (const text of ["가상로 123에서 통학해요. 보증금 500만 원", "제 학번은 209912345입니다."]) {
