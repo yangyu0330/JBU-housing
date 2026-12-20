@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "pretendard/dist/web/variable/pretendardvariable.css";
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 export const metadata: Metadata = {
   title: "집부대 · 중부대 주거비 비교",
