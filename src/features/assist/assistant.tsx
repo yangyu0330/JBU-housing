@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { ArrowRight, LockKeyhole, Sparkles } from "lucide-react";
 import { Modal } from "@/components/ui/dialog";
@@ -185,7 +186,14 @@ export default function Assistant({
           <small className="ai-caption">
             현재 직접 입력 모드예요. 지도·주간 계산·우선 질문을 쓸 수 있어요.
           </small>
-        ) : null}
+        ) : (
+          <small className="ai-caption">
+            생성형 AI 초안은 직접 확인해 주세요.{" "}
+            <Link href="/privacy#transfer" target="_blank" rel="noreferrer" prefetch={false}>
+              전송 정보 확인
+            </Link>
+          </small>
+        )}
         {problem && (
           <p role="alert" className="warn">
             {problem}

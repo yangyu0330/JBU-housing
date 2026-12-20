@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { favoritesKey as storageKey } from "@/lib/device-data";
 import { isRecent, maxStaleMs, postId, roomFeed, type RoomFeed } from "@/lib/room-posts";
 
 type State = { feed?: RoomFeed; observedAt?: number; loading: boolean; error?: boolean };
@@ -77,7 +78,6 @@ export function useRoomFeed(enabled = true) {
   };
 }
 
-const storageKey = "jbu.room-posts.favorites.v1";
 function storedIds(): string[] {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]");

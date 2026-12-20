@@ -47,14 +47,19 @@ export function Range({ p }: { p: Estimate }) {
 
 function Ask({ focus, tools: t }: { focus: Focus; tools: Tools }) {
   const ai = useDraft(t.access);
-  const [sentence, set] = useState(questions[focus]);
+  const [generated, set] = useState<string>();
+  const sentence = generated ?? questions[focus];
   return (
     <div className="ai-lead substack">
       <small className="icon-text">
         <Lightbulb />
         먼저 확인할 것 · {focusLabels[focus]}
       </small>
+      {generated && <small>AI가 다듬은 질문</small>}
       <h3>{sentence}</h3>
+      {t.access.flags.text && (
+        <small>다듬기 버튼을 누르면 질문 주제와 확인할 항목만 OpenAI에 보내요.</small>
+      )}
       {t.access.flags.text && (
         <Button
           variant="outline"

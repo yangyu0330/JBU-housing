@@ -7,7 +7,8 @@ import {
   type PrivateListing,
 } from "./listing-import";
 
-export const listingsKey = "jbu.imports.v1";
+import { listingsKey } from "./device-data";
+export { listingsKey };
 const collection = privateListing
   .array()
   .max(30)

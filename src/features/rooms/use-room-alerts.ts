@@ -3,7 +3,7 @@ import { updateWatch, watchState, type AlertRules, type WatchState } from "@/lib
 import { useRoomFeed, useFavoritePosts } from "./use-room-feed";
 import { useNotices, useRouteOffers } from "./use-public-data";
 
-const storageKey = "jbu.alerts.v1";
+import { alertsKey as storageKey } from "@/lib/device-data";
 function stored() {
   try {
     return watchState.safeParse(JSON.parse(localStorage.getItem(storageKey) ?? "null")).data;

@@ -13,7 +13,8 @@ import {
   School,
   Wallet,
 } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useInteractive } from "@/lib/use-interactive";
 import { Button } from "@/components/ui/button";
 import { Launch } from "../assist/launch";
 import { Modal } from "@/components/ui/dialog";
@@ -26,15 +27,6 @@ import { attendance, weekdays } from "@/domain/calendar";
 import { dateLabel, shortWon } from "@/lib/format";
 import { goyangBoard } from "@/lib/room-posts";
 import type { ComparisonInput, RentalData } from "@/domain/types";
-
-const noUpdates = () => () => {};
-function useInteractive() {
-  return useSyncExternalStore(
-    noUpdates,
-    () => true,
-    () => false,
-  );
-}
 
 export function Header({
   start,
@@ -235,6 +227,9 @@ export function Sources({
   return (
     <Modal title="계산 기준과 자료" onClose={close}>
       <div className="stack sources">
+        <Link href="/privacy" prefetch={false} target="_blank" rel="noreferrer">
+          외부 전송 안내와 이 기기의 저장 자료 삭제
+        </Link>
         <section>
           <h3>
             <CalendarDays />
