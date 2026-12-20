@@ -17,6 +17,7 @@ globalThis.fetch = async (input, init) => {
     request.method === "POST" &&
     request.headers.get("authorization") === "Bearer fixture-ai-local"
   ) {
+    if (process.env.JBU_REPLICA_TEST === "1") console.log("JBU_FIXTURE_CHARGED");
     const body = await request.json();
     const f = body.text?.format,
       input = body.input?.[0]?.content;

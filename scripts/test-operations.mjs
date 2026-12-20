@@ -81,6 +81,16 @@ try {
     },
   );
   if (result.status !== 0) process.exitCode = 1;
+  else if (process.argv.includes("--app")) {
+    const { checkReplicas } = await import("../tests/replicas.mjs");
+    const client = new Client({ connectionString: url, connectionTimeoutMillis: 1500 });
+    await client.connect();
+    try {
+      await checkReplicas(env, client, url);
+    } finally {
+      await client.end();
+    }
+  }
 } catch {
   console.error("격리 검사 실패. Docker 실행 상태와 postgres:16-alpine 이미지를 확인해 주세요.");
   process.exitCode = 1;

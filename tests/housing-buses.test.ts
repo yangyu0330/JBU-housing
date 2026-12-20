@@ -113,6 +113,20 @@ describe("고양캠퍼스 노선 양방향", () => {
     });
     expect(read).not.toHaveBeenCalled();
   });
+  it("승인을 거절한 사용자가 다른 사용자의 정류장 조회를 막지 않는다", async () => {
+    const read = vi.fn(async (url: string) =>
+      json(url.includes("routeId") ? stations : { busArrivalList: [forecast] }),
+    );
+    const get = makeBusCheck(() => "fixture", read);
+    const deny = vi.fn(async () => false);
+    expect((await get(route, deny)).state).toBe("unavailable");
+    expect(read).not.toHaveBeenCalled();
+    const allow = vi.fn(async () => true);
+    expect((await get(route, allow)).state).toBe("current");
+    expect((await get(route, allow)).state).toBe("current");
+    expect(allow).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
   it("GBIS의 노선·정류장·순번이 맞는 도착 예보만 골라 30초 재사용한다", async () => {
     let now = Date.parse("2026-12-20T00:00:00Z");
     const read = vi.fn(async (url: string) => {

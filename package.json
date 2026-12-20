@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:operations": "node scripts/test-operations.mjs",
+    "test:replicas": "node scripts/test-operations.mjs --app",
     "test:e2e": "playwright test",
     "test:providers": "playwright test --config=playwright.providers.config.ts",
     "data:check": "python scripts/prepare_data.py --check && python scripts/prepare_rent_index.py --check",

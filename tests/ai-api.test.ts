@@ -86,23 +86,15 @@ describe("OpenAI 연결 경계", () => {
     );
     expect(call).not.toHaveBeenCalled();
   });
-  it("기본은 로컬이고 배포 원본과 Live 허용은 각각 설정한다", async () => {
+  it("배포 주소나 Live 옵션만 설정해도 외부에서 유료 기능을 열 수 없다", async () => {
     vi.stubEnv("OPENAI_API_KEY", "test-only");
     vi.stubEnv("JBU_AI_ORIGIN", "");
-    vi.stubEnv("JBU_AI_LIVE", "");
     const external = "https://example.invalid";
     expect(await session(external).response.json()).toEqual(disabledAi);
     vi.stubEnv("JBU_AI_ORIGIN", external);
-    const first = session(external);
-    expect(await first.response.json()).toMatchObject({ text: true, liveVoice: false });
-    expect(first.response.headers.get("set-cookie")).toMatch(
-      /^__Host-jbu-ai=.+HttpOnly; SameSite=Strict; Secure$/,
-    );
     vi.stubEnv("JBU_AI_LIVE", "on");
-    expect(await session(external).response.json()).toMatchObject({
-      liveVoice: true,
-      maxVisitSeconds: 180,
-    });
+    expect(await session(external).response.json()).toEqual(disabledAi);
+    expect(await session(origin).response.json()).toEqual(disabledAi);
   });
   it("인증·출처·요청 검증과 중복 보호 후 한 번만 전송", async () => {
     vi.stubEnv("OPENAI_API_KEY", ctx.key);

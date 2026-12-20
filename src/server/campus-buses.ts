@@ -50,14 +50,24 @@ export function matchArrivals(rows: Arrivals, route: CampusRoute) {
   });
 }
 
-function timed<K, T>(ttl: number, read: (key: K) => Promise<T>, clock: () => number) {
+class Denied extends Error {}
+type Permit = () => Promise<boolean>;
+function timed<K, T>(
+  ttl: number,
+  read: (key: K, permit?: Permit) => Promise<T>,
+  clock: () => number,
+) {
   const cache = new Map<K, { at: number; task: Promise<T> }>();
-  return (key: K) => {
+  return (key: K, permit?: Permit) => {
     const hit = cache.get(key);
     if (hit && clock() - hit.at < ttl) return hit.task;
-    const value = { at: clock(), task: read(key) };
+    const value = { at: clock(), task: read(key, permit) };
     cache.set(key, value);
-    void value.task.catch(() => {
+    void value.task.catch((error) => {
+      if (error instanceof Denied) {
+        if (cache.get(key) === value) cache.delete(key);
+        return;
+      }
       value.at = clock() - ttl + Math.min(ttl, 60000);
     });
     return value.task;
@@ -66,7 +76,8 @@ function timed<K, T>(ttl: number, read: (key: K) => Promise<T>, clock: () => num
 export function makeBusCheck(key: () => string | undefined, read = readPublic, clock = Date.now) {
   let windowStart = 0,
     uses = 0;
-  async function get(service: string, params: Record<string, string>) {
+  async function get(service: string, params: Record<string, string>, permit?: Permit) {
+    if (permit && !(await permit())) throw new Denied();
     // Only fixed route and stop IDs can spend the server's public-data quota.
     if (clock() - windowStart >= 3600000) {
       windowStart = clock();
@@ -85,23 +96,31 @@ export function makeBusCheck(key: () => string | undefined, read = readPublic, c
   }
   const stations = timed<BusLine, Stops>(
     6 * 3600000,
-    async (line) => {
-      const raw = await get("busrouteservice/v2/getBusRouteStationListv2", {
-        routeId: String(busInfo[line].id),
-      });
+    async (line, permit) => {
+      const raw = await get(
+        "busrouteservice/v2/getBusRouteStationListv2",
+        {
+          routeId: String(busInfo[line].id),
+        },
+        permit,
+      );
       return z.array(stop).min(2).max(400).parse(records(raw, "busRouteStationList"));
     },
     clock,
   );
   const forecasts = timed<number, { at: number; rows: Arrivals }>(
     30000,
-    async (id) => {
-      const raw = await get("busarrivalservice/v2/getBusArrivalListv2", { stationId: String(id) });
+    async (id, permit) => {
+      const raw = await get(
+        "busarrivalservice/v2/getBusArrivalListv2",
+        { stationId: String(id) },
+        permit,
+      );
       return { at: clock(), rows: z.array(arrival).max(300).parse(records(raw, "busArrivalList")) };
     },
     clock,
   );
-  return async (route: CampusRoute): Promise<BusCheck> => {
+  return async (route: CampusRoute, permit?: Permit): Promise<BusCheck> => {
     const result = (
       state: BusCheck["state"],
       arrivals: BusCheck["arrivals"] = null,
@@ -109,13 +128,13 @@ export function makeBusCheck(key: () => string | undefined, read = readPublic, c
     ) => busCheck.parse({ checkedAt: new Date(at).toISOString(), state, arrivals });
     if (!key()?.trim()) return result("reference");
     try {
-      const latest = await stations(route.line);
+      const latest = await stations(route.line, permit);
       const match = route.stops.every((s) =>
         latest.some((b) => s.seq === b.stationSeq && s.id === b.stationId),
       );
       if (!match) return result("changed");
       try {
-        const forecast = await forecasts(route.start.id);
+        const forecast = await forecasts(route.start.id, permit);
         return result("current", matchArrivals(forecast.rows, route), forecast.at);
       } catch {
         return result("current");

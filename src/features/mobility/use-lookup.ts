@@ -26,6 +26,7 @@ export function useCapabilities() {
 export type Providers = ReturnType<typeof useCapabilities>;
 const messages: Record<ErrorCode, string> = {
   INVALID_INPUT: "검색어와 위치 형식을 확인해 주세요.",
+  FORBIDDEN: "이 주소에서는 외부 조회를 사용할 수 없어요. 직접 입력해 주세요.",
   REQUEST_TIMEOUT: "요청 시간이 초과됐어요. 입력값을 유지했으니 다시 시도해 주세요.",
   TOO_LARGE: "보내는 정보가 너무 커요. 검색어와 위치를 확인해 주세요.",
   UNSUPPORTED_ROUTE:
@@ -71,7 +72,7 @@ export function useLookup<T>(name: keyof Capabilities, schema: z.ZodType<T>, pro
           .object({ error: z.object({ code: z.enum(Object.keys(errorCodes) as ErrorCode[]) }) })
           .safeParse(data);
         const code = error.success ? error.data.error.code : "UPSTREAM_INVALID";
-        if (code === "NOT_CONFIGURED") providers.disable(name);
+        if (code === "NOT_CONFIGURED" || code === "FORBIDDEN") providers.disable(name);
         setState({ message: messages[code] });
         return;
       }

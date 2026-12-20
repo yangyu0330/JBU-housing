@@ -1,3 +1,6 @@
+import { actorFor, publicSession, validCsrf } from "../access";
+import { aiBudget, type Usage } from "../deployment";
+import { reserveShared } from "../usage";
 import { randomBytes } from "node:crypto";
 import type { ZodType } from "zod";
 import { disabledAi, type AiErrorCode, type DraftRequest, type VisitRequest } from "@/lib/ai";
@@ -69,46 +72,56 @@ function limits(): Limits {
 }
 const random = () => randomBytes(24).toString("base64url");
 function context(request: Request) {
-  const url = new URL(request.url);
-  const host = request.headers.get("host") ?? url.host;
-  const local = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i.test(host);
-  const expected = local ? url.protocol + "//" + host : process.env.JBU_AI_ORIGIN?.trim();
-  if (!expected || (!local && (!expected.startsWith("https://") || expected !== "https://" + host)))
-    return null;
-  const source = request.headers.get("origin"),
-    site = request.headers.get("sec-fetch-site");
-  if ((source || request.method === "POST") && source !== expected) return null;
-  if (site && site !== "same-origin" && site !== "none") return null;
-  const secure = expected.startsWith("https:");
-  const name = secure ? "__Host-jbu-ai" : "jbu-local-ai";
+  const actor = actorFor(request);
+  if (!actor) return null;
+  const name = actor.secure ? "__Host-jbu-ai" : "jbu-local-ai";
   const cookie = request.headers
     .get("cookie")
     ?.split(";")
     .map((x) => x.trim())
     .find((x) => x.startsWith(name + "="))
     ?.slice(name.length + 1);
-  const pool = limits();
   const now = Date.now();
+  const key = actor.local || aiBudget().budget ? process.env.OPENAI_API_KEY?.trim() : undefined;
+  const shared = { name, key, secure: actor.secure };
+  if (!actor.local) {
+    const session = publicSession(actor.subject, cookie, now);
+    return {
+      ...shared,
+      ...session,
+      subject: actor.subject,
+      live: process.env.JBU_AI_LIVE === "on",
+    };
+  }
+  const pool = limits();
   for (const [k, s] of pool.sessions) if (s.expires <= now) pool.sessions.delete(k);
   const session = cookie ? pool.sessions.get(cookie) : undefined;
-  const key = process.env.OPENAI_API_KEY?.trim();
-  const live = local ? process.env.JBU_AI_LIVE !== "off" : process.env.JBU_AI_LIVE === "on";
-  return { key, live, now, name, secure, cookie, session, pool };
+  const id = session ? cookie! : random();
+  return {
+    ...shared,
+    pool,
+    session,
+    id,
+    now,
+    existing: !!session,
+    token: session?.token ?? random(),
+    live: process.env.JBU_AI_LIVE !== "off",
+  };
 }
 export function capabilities(request: Request) {
   const c = context(request);
   if (!c?.key) return reply(disabledAi);
-  if (!c.session && c.pool.sessions.size >= 512) return failure("UNAVAILABLE");
-  const id = c.session ? c.cookie! : random();
-  const s = c.session ?? {
-    expires: c.now + hour,
-    token: random(),
-    ids: new Set<string>(),
-    costs: [],
-    visits: [],
-    rechecks: 0,
-  };
-  c.pool.sessions.set(id, s);
+  if ("pool" in c && !c.existing) {
+    if (c.pool.sessions.size >= 512) return failure("UNAVAILABLE");
+    c.pool.sessions.set(c.id, {
+      expires: c.now + hour,
+      token: c.token,
+      ids: new Set<string>(),
+      costs: [],
+      visits: [],
+      rechecks: 0,
+    });
+  }
   const res = reply({
     text: true,
     image: true,
@@ -116,27 +129,29 @@ export function capabilities(request: Request) {
     liveCamera: c.live,
     maxVisitSeconds: c.live ? 180 : 0,
   });
-  if (!c.session)
+  if (!c.existing)
     res.headers.set(
       "Set-Cookie",
       c.name +
         "=" +
-        id +
+        c.id +
         "; Path=/; Max-Age=3600; HttpOnly; SameSite=Strict" +
         (c.secure ? "; Secure" : ""),
     );
-  res.headers.set("X-JBU-CSRF", s.token);
+  res.headers.set("X-JBU-CSRF", c.token);
   return res;
+}
+function usage(req: DraftRequest | VisitRequest): Usage {
+  if ("offerSdp" in req) return "live";
+  if (req.task !== "week") return "draft";
+  return req.source.kind === "image" && req.source.check === "independent" ? "recheck" : "week";
 }
 
 function reserve(s: Session, pool: Limits, now: number, req: DraftRequest | VisitRequest) {
   const { requestId: id } = req;
-  const live = "offerSdp" in req;
-  const check =
-    !live &&
-    req.task === "week" &&
-    req.source.kind === "image" &&
-    req.source.check === "independent";
+  const kind = usage(req);
+  const live = kind === "live",
+    check = kind === "recheck";
   if (s.ids.has(id)) throw new AiFailure("DUPLICATE_REQUEST");
   pool.calls = pool.calls.filter((t) => now - t < hour);
   pool.rechecks = pool.rechecks.filter((t) => now - t < hour);
@@ -178,8 +193,8 @@ export async function handle<T extends DraftRequest | VisitRequest>(
   const c = context(request);
   if (!c) return failure("FORBIDDEN");
   if (!c.key || (live && !c.live)) return failure("NOT_CONFIGURED");
-  if (!c.session) return failure("SESSION_REQUIRED");
-  if (c.session.token !== request.headers.get("x-jbu-csrf")) return failure("FORBIDDEN");
+  if (!c.existing) return failure("SESSION_REQUIRED");
+  if (!validCsrf(request, c.token)) return failure("FORBIDDEN");
   const timer = AbortSignal.timeout(live ? 20000 : 32000);
   const signal = AbortSignal.any([request.signal, timer]);
   try {
@@ -189,7 +204,12 @@ export async function handle<T extends DraftRequest | VisitRequest>(
     );
     if (!input.success) throw new AiFailure("INVALID_INPUT");
     signal.throwIfAborted();
-    reserve(c.session, c.pool, Date.now(), input.data);
+    if ("subject" in c) {
+      const denial = await reserveShared("ai", c.subject, usage(input.data), input.data.requestId);
+      if (denial) throw new AiFailure(denial);
+      signal.throwIfAborted();
+    } else if (c.session) reserve(c.session, c.pool, Date.now(), input.data);
+    else return failure("SESSION_REQUIRED");
     return reply(await run(input.data, { key: c.key, signal }), live ? 201 : 200);
   } catch (e) {
     if (signal.aborted) return failure("UPSTREAM_TIMEOUT");

@@ -1,3 +1,6 @@
+import { actorFor } from "./access";
+import { hosted } from "./deployment";
+import { reserveLookup } from "./usage";
 import { BodyFailure, discard, jsonMedia, readJson } from "./limited-json";
 import { z } from "zod";
 import { errorCodes, type ErrorCode } from "@/lib/route-api";
@@ -25,10 +28,13 @@ type Provider<T> = {
 
 export async function lookup<I, O>(
   request: Request,
+  service: "places" | "transit",
   schema: z.ZodType<I>,
   key: string | undefined,
   provider: (input: I, key: string) => Provider<O>,
 ) {
+  const actor = actorFor(request, hosted());
+  if (!actor) return failure("FORBIDDEN");
   if (!jsonMedia(request)) return failure("INVALID_INPUT");
   let raw: unknown;
   try {
@@ -39,6 +45,13 @@ export async function lookup<I, O>(
   const input = schema.safeParse(raw);
   if (!input.success) return failure("INVALID_INPUT");
   if (!key?.trim()) return failure("NOT_CONFIGURED");
+
+  const denial = await reserveLookup(service, actor);
+  if (denial)
+    return failure(
+      denial === "RATE_LIMITED" || denial === "BUDGET_REACHED" ? "RATE_LIMITED" : "NOT_CONFIGURED",
+    );
+  if (request.signal.aborted) return failure("REQUEST_TIMEOUT");
 
   const controller = new AbortController();
   const signal = AbortSignal.any([request.signal, controller.signal]);
