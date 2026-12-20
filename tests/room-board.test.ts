@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { collectBoard, parseBoard, parsePost, readOptions } from "@/server/room-board";
+import { readListing } from "@/lib/listing-import";
+import { collectBoard, groupPosts, parseBoard, parsePost, readOptions } from "@/server/room-board";
 import { createRoomCache, retryMs, startRoomUpdates } from "@/server/room-cache";
 import {
   ageInDays,
@@ -72,6 +73,71 @@ const missing = async (): Promise<never> => {
 };
 
 describe("고양 모집 글을 읽을 때", () => {
+  it("동네가 다른 줄의 보증금과 월세를 한 방으로 합치지 않는다", () => {
+    const mixed = readListing({ text: "화정동 원룸 보증금 500만원\n\n고양동 원룸 월세 35만원" });
+    expect(mixed.ambiguous).toBe(true);
+    expect(mixed.values).toMatchObject({ depositKrw: null, rentKrw: null });
+    expect(
+      readListing({ text: "화정동 원룸 보증금 500만원\n화정동 원룸 월세 35만원" }).values,
+    ).toMatchObject({ depositKrw: 5000000, rentKrw: 350000 });
+  });
+  it("최소·복수 기간이나 인하 전 월세로 계약 조건을 채우지 않는다", () => {
+    const parse = (text: string) => readListing({ text }).values;
+    for (const term of [
+      "최소 거주 3개월",
+      "계약기간 6개월 이상",
+      "계약기간 1년 또는 2년",
+      "최대 계약기간 1년",
+      "계약기간 6개월 혹은 12개월",
+      "최소 계약기간 6개월",
+    ])
+      expect(parse("월세 500/45 " + term).months).toBeNull();
+    expect(parse("월세 500/45 계약기간 1년 6개월").months).toBe(18);
+    expect(parse("월세 45만 원에서 42만 원으로 인하").rentKrw).toBeNull();
+    expect(parse("월세 45만 원 + 관리비 5만 5천 원, 계약기간 1년")).toMatchObject({
+      rentKrw: 450000,
+      feeKrw: 55000,
+      months: 12,
+    });
+  });
+  it("첫 달 및 계절 요금과 복수 계약 선택지를 한 금액이나 기간으로 확정하지 않는다", () => {
+    const parse = (text: string) => readListing({ text }).values;
+    expect(parse("월세 500/45 첫 달만, 둘째 달부터 52만 원")).toMatchObject({
+      depositKrw: 5000000,
+      rentKrw: null,
+    });
+    expect(parse("보증금 500만 원 월세 40만 원(방학) / 학기 중 48만 원").rentKrw).toBeNull();
+    expect(parse("월세 50만 원 → 43만 원으로 조정").rentKrw).toBeNull();
+    expect(parse("월세 500/45 관리비 4만 원(여름), 겨울엔 8만 원")).toMatchObject({
+      rentKrw: 450000,
+      feeKrw: null,
+    });
+    expect(parse("월세 500/45 계약기간 6개월, 1년 중 택1").months).toBeNull();
+    expect(parse("보증금 1천만 원 월세 40만 원 관리비 3만 원 전기세 2만 원")).toMatchObject({
+      depositKrw: 10000000,
+      rentKrw: 400000,
+      feeKrw: 30000,
+    });
+  });
+  it("창문 또는 계약기간이 다른 모집 글을 하나로 묶지 않는다", () => {
+    const post = (id: string, window: string, period: number) =>
+      parsePost(
+        article(
+          id,
+          "고양시 덕양구 가상로 9876 원룸 복층 아님 보증금 500만원 월세 45만원 (창문 " +
+            window +
+            ") 계약기간 " +
+            period +
+            "개월",
+        ),
+        { ...item, id },
+      )!;
+    const older = post("430", "있음", 12);
+    expect(older.data.loft).toBe(false);
+    expect(groupPosts([post("431", "있음", 12), older])).toHaveLength(1);
+    expect(groupPosts([post("431", "있음", 6), older])).toHaveLength(2);
+    expect(groupPosts([post("431", "없음", 12), older])).toHaveLength(2);
+  });
   it("한국 자정에 90일 경계를 적용하고 미래 날짜를 노출하지 않는다", () => {
     const midnight = Date.parse("2026-12-19T15:00:00Z");
     expect(koreaTime(midnight)).toBe("2026-12-20 00:00");

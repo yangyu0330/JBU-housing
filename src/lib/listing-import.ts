@@ -109,7 +109,7 @@ export const importInput = z
   .strictObject({ text: z.string().max(12000).default(""), url: z.string().max(1500).default("") })
   .refine(({ text, url }) => !!(text.trim() || url.trim()));
 const amount = String.raw`(\d{1,3}(?:,\d{3})+|\d{1,10}(?:\.\d{1,4})?)\s*(만원|만\s*원?|원)?`;
-const end = String.raw`(?![\d만억천원]|[,.]\d|\s*(?:[~∼～+–—/%\-]|층|평|m2|개월|년|만원?|억|천|원|부터|이상|이하|대(?:\s|$)|또는|\d+\s*천))`;
+const end = String.raw`(?![\d만억천원]|[,.]\d|\s*(?:[~∼～–—/%\-]|\+(?!\s*관리비)|에서\s*\d|층|평|m2|개월|년|만원?|억|천|원|부터|이상|이하|대(?:\s|$)|또는|\d+\s*천))`;
 const safeSingle = (values: (number | null)[]) =>
   values.length && values.every((x) => x === values[0]) ? values[0] : null;
 function krw(raw: string, unit: string | undefined, unlabelled = false) {
@@ -156,12 +156,26 @@ function exclusiveArea(text: string) {
   return listingFields.shape.sqm.safeParse(safeSingle(usable)).data ?? null;
 }
 
+// A flat monthly field cannot describe a promotion or seasonal price. Check the
+// rest of this price clause up to the next explicitly labelled charge.
+function variablePrice(text: string, start: number) {
+  const after = text
+    .slice(start, start + 160)
+    .split(
+      /보\s*증\s*금|월\s*세|관\s*리\s*비|전기료?|전기세|가스비|난방비|수도세|주차비|청소비|중개수수료|인터넷/u,
+      1,
+    )[0];
+  return /(?:→|->|⇒|변경|조정|이후|부터)\s*[:：]?\s*\d|(?:첫\s*달|첫\s*개월|처음\s*\d+\s*개월|\d+\s*개월)\s*(?:만|한정)|\d\s*(?:천\s*만|만|천)?\s*원|\d\s*만(?=$|[\s.,)])/u.test(
+    after,
+  );
+}
 function leaseDuration(text: string) {
   const exact: number[] = [],
     minima: number[] = [];
   for (const m of text.matchAll(
-    /(최소\s*(?:계약|거주|입주|임대)?\s*(?:기간)?|(?:계약|임대)\s*기간)\s*:?\s*(최소\s*)?(\d{1,3})\s*(개월|년)(?:\s*(\d{1,2})\s*개월)?\s*(이상|부터|\+|이하|이내|미만|초과|까지|[~∼～–—/-])?/gu,
+    /(최소\s*(?:계약|거주|입주|임대)?\s*(?:기간)?|(?:계약|임대)\s*기간)\s*:?\s*(최소\s*)?(\d{1,3})\s*(개월|년)(?:\s*(\d{1,2})\s*개월)?\s*(이상|부터|\+|이하|이내|미만|초과|까지|또는|혹은|이나|이거나|내지|중\s*선택|[,·、]?\s*\d{1,3}\s*(?:개월|년)|[~∼～–—/-])?/gu,
   )) {
+    if (/(?:최대|최장)\s*$/.test(text.slice(Math.max(0, m.index - 10), m.index))) continue;
     if (m[6] && !["이상", "부터", "+"].includes(m[6])) continue;
     if (m[5] && (m[4] !== "년" || Number(m[5]) >= 12)) continue;
     const months = Number(m[3]) * (m[4] === "년" ? 12 : 1) + Number(m[5] ?? 0);
@@ -188,6 +202,10 @@ export function readListing(input: { text: string; url?: string }) {
   const text = normalized
     .replace(/https?:\/\/\S+/gi, " ")
     .replace(/[^\S\n]+/g, " ")
+    .replace(
+      /(보\s*증\s*금\s*:?\s*)([1-9])\s*천\s*만\s*원?/gu,
+      (_all, label, n) => label + n + "000만원",
+    )
     .replace(/[ ]*\n(?:[ ]*\n)*[ ]*/g, "\n")
     .replace(
       /(\d{1,3}(?:,\d{3})+|\d{1,6}) *만 *(?:(\d) *천|(\d,\d{3}|\d{1,4})) *원/gu,
@@ -209,7 +227,7 @@ export function readListing(input: { text: string; url?: string }) {
       end,
     "gu",
   );
-  const remaining = text.replace(pair, (_all, uk, d, du, r, ru) => {
+  const remaining = text.replace(pair, (_all, uk, d, du, r, ru, offset) => {
     if (
       !uk &&
       !du &&
@@ -223,15 +241,15 @@ export function readListing(input: { text: string; url?: string }) {
     const dep = krw(d, du, true),
       monthly = krw(r, ru, true);
     deposit.push(dep === null ? null : Number(uk ?? 0) * 100000000 + dep);
-    rent.push(monthly);
+    rent.push(variablePrice(text, offset + _all.length) ? null : monthly);
     return " ";
   });
   // Korean property pages also show "1억/50", without a remainder.
   const labelled = remaining.replace(
     /(?:^|\n|월\s*세\s*[:]?|보증금\s*[:]?)\s*(\d{1,2})\s*억\s*\/\s*(\d{1,3})\s*(?:만\s*원?)?(?![\d만천원]|[,.]\d|\s*[~∼～+–—/\-]|부터|이상|이하)/gu,
-    (_all, d, r) => {
+    (_all, d, r, offset) => {
       deposit.push(Number(d) * 100000000);
-      rent.push(Number(r) * 10000);
+      rent.push(variablePrice(remaining, offset + _all.length) ? null : Number(r) * 10000);
       return " ";
     },
   );
@@ -259,9 +277,10 @@ export function readListing(input: { text: string; url?: string }) {
           Number(m[2].replaceAll(",", "")) <= (label === "보증금" ? 99999 : 999),
       );
     if (n === null) continue;
-    if (label === "보증금") deposit.push(n);
-    if (label === "월세") rent.push(n);
-    if (label === "관리비") fees.push(n);
+    const fixed = variablePrice(rest, m.index + m[0].length) ? null : n;
+    if (label === "보증금") deposit.push(fixed);
+    if (label === "월세") rent.push(fixed);
+    if (label === "관리비") fees.push(fixed);
   }
   if (/보증금\s*[:]? *(?:없음|없어요|무보증)|(?:^|\s)무보증(?:금)?(?:\s|$)/.test(rest))
     deposit.push(0);
@@ -293,7 +312,17 @@ export function readListing(input: { text: string; url?: string }) {
     /건축물\s*(?:주\s*)?용도\s*:?\s*(?:제\s*[12]\s*종\s*)?(업무시설|근린생활시설)/u,
   )?.[1];
   const listedUse = listingFields.shape.listedUse.safeParse(use).data;
+  // Keep a deposit in one district from being paired with a different room's rent.
+  const pricedLocations = new Set(
+    text
+      .split("\n")
+      .filter((row) => /보\s*증\s*금|월\s*세|\d+\s*\/\s*\d+/.test(row))
+      .map((row) => locations.find((p) => row.trimStart().startsWith(p)))
+      .map((p) => (p ? districtFor(p) : undefined))
+      .filter((x) => x !== undefined),
+  );
   const ambiguous = !!(
+    pricedLocations.size > 1 ||
     new Set(
       [...(input.url?.trim() ? [input.url.trim()] : []), ...links].map(
         (s) => listingLink(s)?.identity ?? s,

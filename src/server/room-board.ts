@@ -132,12 +132,12 @@ export function parsePost(html: string, item: Item): Parsed | null {
     posted: item.posted,
     type,
     location,
-    loft: text.includes("복층"),
+    loft: text.includes("복층") && !/복층(?:이|은|이란)?\s*(?:아니|아님|없|불가)/.test(text),
     options,
     earlier: [],
     ...(terms.length === 1 && terms[0] > 0 && terms[0] <= 120 ? { termMonths: terms[0] } : {}),
   };
-  // Only group reposts with the same road address, housing type and price pairs.
+  // Keep different terms and window options separate when grouping reposts.
   // The address and original text stay in this crawl and never reach storage.
   const road = text.match(
     /고양시\s*(덕양구|일산동구|일산서구)\s*([가-힣\d]+(?:로|길)\s*(?:\d+번길)?)\s+(\d+(?:-\d+)?)(?=\s|$|[,.)])/,
@@ -148,7 +148,8 @@ export function parsePost(html: string, item: Item): Parsed | null {
           road[0].replaceAll(" ", ""),
           type,
           data.loft,
-          options.map((p) => [p.depositKrw, p.rentKrw]).sort(),
+          data.termMonths ?? null,
+          options.map((p) => [p.depositKrw, p.rentKrw, p.window ?? null]).sort(),
         ])
       : undefined;
   return { data, key };

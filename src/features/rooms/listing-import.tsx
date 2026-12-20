@@ -412,6 +412,9 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
           {draft.rentKrw !== null && draft.feeKrw !== null && (
             <strong>월세와 관리비 합계 {shortWon(draft.rentKrw + draft.feeKrw)}</strong>
           )}
+          {draft.months === null && !draft.minimumMonths && (
+            <small>계약기간이 미정이에요. 비워 두면 다음 화면에서 12개월로 가정해요.</small>
+          )}
           {draft.months && draft.months > 36 && (
             <small>36개월을 넘는 기간은 다음 화면에서 직접 설정하세요.</small>
           )}
