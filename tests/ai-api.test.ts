@@ -290,6 +290,120 @@ describe("응답 구조와 증거", () => {
       }),
     ).toThrow("NEEDS_REVIEW");
   });
+  it("예산 항목을 뒤집거나 없는 필수 조건을 추가하면 중지", () => {
+    const ex = structuredClone(search);
+    ex.browserRequest.source.text = "보증금 500만 원에 월세 50만 원";
+    expect(() =>
+      preview(ex, {
+        depositKrw: 500000,
+        rentKrw: 5000000,
+        restMinutes: null,
+        evidence: [
+          { field: "deposit", excerpt: "50만 원" },
+          { field: "rent", excerpt: "500만 원" },
+        ],
+      }),
+    ).toThrow("NO_EVIDENCE");
+    expect(() => preview(search, { window: "required" })).toThrow("NO_EVIDENCE");
+    ex.browserRequest.source.text = "월세는 50만 원 말고 40만 원까지";
+    expect(() =>
+      preview(ex, {
+        depositKrw: null,
+        restMinutes: null,
+        evidence: [{ field: "rent", excerpt: "월세는 50만 원" }],
+      }),
+    ).toThrow("NEEDS_REVIEW");
+  });
+  it("문장의 요일과 시작·종료 시각을 한 쌍으로 대조한다", () => {
+    const ex = structuredClone(week);
+    const b = {
+      kind: "class",
+      weekday: 3,
+      startMin: 610,
+      endMin: 780,
+      nextDay: false,
+      evidence: "수요일 10:10~13:00",
+    };
+    ex.browserRequest.source = { kind: "text", text: "목요일에 수업 있어요." };
+    expect(() => preview(ex, { blocks: [b] })).toThrow("NO_EVIDENCE");
+    ex.browserRequest.source.text =
+      "수요일 수업 10:10~13:00, 14:10~16:00. 목요일은 교내 근로 18:00~21:30.";
+    expect(() => preview(ex, { blocks: [b, { ...b, startMin: 850, endMin: 960 }] })).not.toThrow();
+    expect(() => preview(ex, { blocks: [{ ...b, endMin: 960 }] })).toThrow("NO_EVIDENCE");
+    expect(() => preview(ex, { blocks: [{ ...b, weekday: 4 }] })).toThrow("NO_EVIDENCE");
+    ex.browserRequest.source.text = "수요일 오전 10시 10분부터 오후 1시까지 수업.";
+    expect(() => preview(ex, { blocks: [b] })).not.toThrow();
+  });
+  it("일부 요금이나 한시 혜택은 연중 인터넷 가격으로 확정하지 않는다", () => {
+    for (const excerpt of [
+      "인터넷은 공유기 대여료만 포함입니다.",
+      "인터넷은 신청하신 분만 포함됩니다.",
+      "인터넷은 관리비에 포함됩니다만 다음 달부터는 개인 부담입니다.",
+    ]) {
+      const ex = structuredClone(correction);
+      ex.browserRequest.source.text = excerpt;
+      expect(() => preview(ex, { excerpt })).toThrow("NEEDS_REVIEW");
+    }
+    const ex = structuredClone(extra);
+    for (const excerpt of [
+      "방 전체 인터넷은 월 2만 원(한 달만)입니다.",
+      "방 전체 인터넷 설치비는 이번 달 월 2만 원입니다.",
+      "방 전체 인터넷은 월 2만 원에서 할인됩니다.",
+      "이 방 전체 인터넷 비용은 개통한 달에만 월 2만 원입니다.",
+      "이 방 전체 인터넷 이용료는 월 2만 원이었고 지금은 더 올랐어요.",
+      "이 방 전체 인터넷 이용료는 월 2만 원부터입니다.",
+      "이 방 전체 인터넷 비용은 월 2만 원 정도로 들었어요.",
+    ]) {
+      ex.browserRequest.source.text = excerpt;
+      expect(() => preview(ex, { excerpt })).toThrow("NEEDS_REVIEW");
+    }
+  });
+  it("문장에서 유리한 부분만 뽑은 금액과 무상 제공은 보류한다", () => {
+    const ex = structuredClone(extra);
+    const excerpt = "이 방 전체 인터넷 이용료는 월 2만 원";
+    ex.browserRequest.source.text = excerpt + "부터라고 들었어요.";
+    expect(() => preview(ex, { excerpt })).toThrow("NEEDS_REVIEW");
+    for (const text of [
+      "네, 관리비에 인터넷 요금도 포함되어 있어요.",
+      "인터넷 요금은 매달 관리비에 포함됩니다.",
+    ]) {
+      const included = structuredClone(correction);
+      included.browserRequest.source.text = text;
+      expect(preview(included, { excerpt: text }).draft).toMatchObject({ claim: "included" });
+    }
+  });
+  it("무상으로 확인된 책상만 비용 0원 후보", () => {
+    const check = (excerpt: string) => {
+      const ex = structuredClone(desk);
+      ex.browserRequest.source.text = excerpt;
+      return preview(ex, {
+        excerpt,
+        claim: "provided",
+        amountKrw: null,
+        frequency: "unknown",
+        scope: "unknown",
+      });
+    };
+    for (const raw of [
+      "책상은 제공됩니다.",
+      "책상 대신 의자를 무료로 제공해요.",
+      "입주자 책상은 선착순으로 무료 제공됩니다.",
+      "예전에는 책상을 무상으로 제공했어요.",
+      "입주자 책상은 월 5천 원에 제공됩니다.",
+      "책상은 1개월 동안만 무료 제공됩니다.",
+    ])
+      expect(() => check(raw)).toThrow("NEEDS_REVIEW");
+    const p = check("입주자 책상은 무료로 제공됩니다.");
+    if (p.task !== "answer") throw Error();
+    expect(costPatch("desk", p.draft)).toEqual({ desk: 0 });
+  });
+  it("연결 조사로 이어지는 도로명과 학번을 송신 전에 차단", async () => {
+    for (const text of ["가상로 123에서 통학해요. 보증금 500만 원", "제 학번은 209912345입니다."]) {
+      const ex = structuredClone(search);
+      ex.browserRequest.source.text = text;
+      await expect(providerBody(ex.browserRequest)).rejects.toThrow("INVALID_INPUT");
+    }
+  });
   it("모호한 예산은 월세 단독으로 확정하지 않는다", () => {
     const ex = structuredClone(search);
     ex.browserRequest.source.text = "관리비 포함 월 50만 원";

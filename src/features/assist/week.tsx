@@ -16,7 +16,7 @@ import { plusDays } from "@/domain/calendar";
 import { roomLabel, selectedInput } from "../compare/model";
 import { RoomSwitch, type Tools, type Candidate } from "./shared";
 import { comparisonFor, noPreference, shiftDates, shiftQuote, middayQuote } from "./state";
-import { knownWalk } from "./areas";
+import { knownWalk, knownCommute } from "./areas";
 import { WeekEditor } from "./week-editor";
 import { WeekStrip } from "./week-strip";
 
@@ -286,6 +286,7 @@ export function StudentWeek({ tools: t }: { tools: Tools }) {
   }
   const schedule = show(target);
   const other = reference ? show(reference) : null;
+  const commute = target ? knownCommute(target.room, w) : null;
   const hasTime = walk.toSchool !== null && walk.fromSchool !== null;
   const test = !!target && comparison?.rows.some((r) => r.id === target.planId);
   const detailed = (d: (typeof schedule.days)[number]) => d.trip && d.trip.id === target?.room.id;
@@ -426,9 +427,10 @@ export function StudentWeek({ tools: t }: { tools: Tools }) {
               {schedule.days.map((d) => {
                 const journey = d.trip;
                 const out =
-                  journey?.toSchool ?? (detailed(d) && !journey?.custom ? walk.toSchool : null);
+                  journey?.toSchool ?? (detailed(d) && !journey?.custom ? commute?.toSchool : null);
                 const back =
-                  journey?.fromSchool ?? (detailed(d) && !journey?.custom ? walk.fromSchool : null);
+                  journey?.fromSchool ??
+                  (detailed(d) && !journey?.custom ? commute?.fromSchool : null);
                 const beforeClass = d.since != null && d.start != null && d.since < d.start;
                 const afterClass = d.end != null && d.until > d.end;
                 return (

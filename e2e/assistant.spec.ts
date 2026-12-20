@@ -64,6 +64,41 @@ async function mockExamples(page: Page) {
   });
 }
 
+test("도우미 · 공강의 이동과 평소 등교 시간을 분리", async ({ page }) => {
+  await demo(page);
+  const d = dialog(page);
+  await fill(d, "학교 → 집", "5");
+  await fill(d, "집 → 학교", "5");
+  await click(d, "공강 조건 반영");
+  await expect(d).toContainText("공강 이동시간과 희망 휴식을 저장했어요.");
+  await expect(d.getByRole("group", { name: "3월 11일 일정" })).toContainText(
+    "예상 출발 10:30 · 귀가 22:00",
+  );
+  await click(d, "동네 추천");
+  await fill(d, "등교 편도 상한", "6");
+  await d.getByRole("checkbox", { name: "편도 시간 필수" }).check();
+  await expect(d.locator(".ai-area-list")).not.toContainText("B · 고양동");
+  await d.locator("summary").filter({ hasText: "전체 권역 보기" }).click();
+  const commute = d.getByRole("button").filter({ hasText: "B · 고양동" });
+  await expect(commute).toContainText("등교 30분");
+  await expect(commute).toContainText("필수 조건 벗어남");
+});
+
+test("도우미 · 오류가 있는 비용에 이전 가정의 순위와 질문을 표시하지 않음", async ({ page }) => {
+  await demo(page);
+  await charge(page, 5);
+  const d = dialog(page);
+  const amount = field(d, "가정할 인터넷 월 추가액");
+  await amount.fill("0");
+  await expect(amount).toHaveAttribute("aria-invalid", "true");
+  await expect(d).not.toContainText("594.6만 원 ~ 624.6만 원");
+  await expect(button(d, "이 질문 들고 방 보러 가기")).toHaveCount(0);
+  await click(d, "예시 2만 원 · 6만 원");
+  await expect(amount).toHaveValue("20000");
+  await expect(amount).not.toHaveAttribute("aria-invalid", "true");
+  await expect(d).toContainText("594.6만 원 ~ 624.6만 원");
+});
+
 test("도우미 · 실제 계산기로 공강, 근로일 5회, 두 번째 질문, 마지막 총액까지", async ({ page }) => {
   let sent = 0;
   await page.route("**/api/ai/drafts", (r) => {

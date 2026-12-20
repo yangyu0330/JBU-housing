@@ -151,6 +151,64 @@ function supported(price: number, fragment: string, raw: string, money = true) {
     tokens(raw).some((token) => token.money === money && token.value === price)
   );
 }
+// A fully populated text row needs a day and an ordered pair of times on that day.
+// A screenshot is a different source and still goes through visual confirmation.
+function timeIsSupported(raw: string, day: number, start: number, end: number, overnight: boolean) {
+  const days = Array.from(raw.matchAll(/([월화수목금토일])(?:요일|(?=[\s:：,]|\d{1,2}:))/g));
+  return days.some((m, i) => {
+    if ("월화수목금토일".indexOf(m[1]) + 1 !== day) return false;
+    const row = raw.slice(m.index! + m[0].length, days[i + 1]?.index);
+    if (overnight && !/(다음\s*날|익일|이튿날)/.test(row)) return false;
+    const times = Array.from(
+      row.matchAll(
+        /(?<!\d)(오전|오후)?\s*([01]?\d|2[0-4])(?:\s*:\s*([0-5]\d)|\s*시(?!간)(?:\s*([0-5]?\d)분|\s*(반))?)/g,
+      ),
+      ([, period, h, colon, minute, half]) => {
+        const hour = Number(h);
+        if (period && (hour < 1 || hour > 12)) return null;
+        const value = period ? (hour % 12) + (period === "오후" ? 12 : 0) : hour;
+        return value * 60 + Number(colon ?? minute ?? (half ? 30 : 0));
+      },
+    );
+    return times.some((n, j) => j % 2 === 0 && n === start && times[j + 1] === end);
+  });
+}
+// Accept only a direct statement for a recurring price or a free item. A phrase
+// extracted from a conditional, a different item or an old price is insufficient.
+const compactOffer = (s: string) =>
+  s
+    .replace(/\s/g, "")
+    .replace(/^네[,!.]?/, "")
+    .replace(/[.!]+$/, "");
+function roomInternetPrice(raw: string, excerpt: string) {
+  const line = compactOffer(excerpt);
+  return (
+    compactOffer(raw) === line &&
+    /^(?:이|한)?(?:방전체|호실전체|세대당)(?:은|는|의|에)?(?:인터넷|와이파이|wi-?fi)(?:이용료|요금|사용료|비용)?(?:은|는|이|가)?(?:매달|매월|월|한달)(?:에)?[\d.,만천]+원(?:별도|추가)?(?:씩)?(?:입니다|이에요|예요)?$/i.test(
+      line,
+    )
+  );
+}
+function freeTenantDesk(raw: string, excerpt: string) {
+  const line = compactOffer(excerpt);
+  return (
+    compactOffer(raw) === line &&
+    /^(?:(?:입주자|입주하시는분|세입자)(?:에게|께|는|은)?)?책상(?:은|이|을)?(?:무료|무상)(?:로|으로)?(?:제공(?:합니다|됩니다|돼요|입니다|이에요|해요)?|(?:쓸|사용할)수있(?:어요|습니다)|사용가능(?:합니다|해요)?)$/.test(
+      line,
+    )
+  );
+}
+function explicitInternetInclusion(excerpt: string) {
+  const line = compactOffer(excerpt)
+    .replace(/^(?:이방|방전체|호실전체)(?:은|의|에)?/, "")
+    .replace(/(?:인터넷|와이파이|wi-?fi)(?:이용료|요금|사용료)?(?:은|는|이|가|도)?/i, "인터넷");
+  return (
+    /^(?:인터넷(?:매달|매월)?관리비에|관리비에인터넷)포함(?:돼요|됩니다|이에요|되어있어요|입니다|되어있습니다)?$/.test(
+      line,
+    ) || /^인터넷관리비에들어있고별도납부는없(?:어요|습니다)$/.test(line)
+  );
+}
+
 function verifyDraft(p: AiPreview, req: DraftRequest) {
   const raw = "source" in req && req.source.kind === "text" ? req.source.text : "";
   if (hasPrivateText(JSON.stringify(p.draft))) throw new AiFailure("NO_EVIDENCE");
@@ -165,6 +223,14 @@ function verifyDraft(p: AiPreview, req: DraftRequest) {
         [b.endMin, b.nextDay === true ? 0 : 1, 1440],
       ] as const)
         if (v !== null && (v < lo || v > hi)) throw new AiFailure("NEEDS_REVIEW");
+      if (
+        raw &&
+        b.weekday !== null &&
+        b.startMin !== null &&
+        b.endMin !== null &&
+        !timeIsSupported(raw, b.weekday, b.startMin, b.endMin, b.nextDay === true)
+      )
+        throw new AiFailure("NO_EVIDENCE");
     }
     return;
   }
@@ -177,6 +243,13 @@ function verifyDraft(p: AiPreview, req: DraftRequest) {
       )
     )
       throw new AiFailure("NO_EVIDENCE");
+    if (
+      d.window !== "unknown" &&
+      !d.evidence.some((e) => e.field === "window" && terms.window.test(e.excerpt))
+    )
+      throw new AiFailure("NO_EVIDENCE");
+    if (/말고|말구|아니라|정정|취소|잘못|아니고|대신/.test(raw))
+      throw new AiFailure("NEEDS_REVIEW");
     for (const [key, n, money] of [
       ["deposit", d.depositKrw, true],
       ["rent", d.rentKrw, true],
@@ -187,8 +260,8 @@ function verifyDraft(p: AiPreview, req: DraftRequest) {
         n !== null &&
         !d.evidence.some((e) => {
           if (e.field !== key || !supported(n, e.excerpt, raw, money)) return false;
-          if (key === "deposit") return !/월세|관리비/.test(e.excerpt);
-          if (key === "rent") return !/보증금/.test(e.excerpt);
+          if (key === "deposit") return /보증금/.test(e.excerpt) && !/월세|관리비/.test(e.excerpt);
+          if (key === "rent") return /월세|월\s*\d/.test(e.excerpt) && !/보증금/.test(e.excerpt);
           if (key === "doorMinutes") return !/쉬|휴식|공강/.test(e.excerpt);
           return !/편도/.test(e.excerpt);
         })
@@ -257,6 +330,8 @@ function verifyDraft(p: AiPreview, req: DraftRequest) {
       (d.field === "bills" && /별도.{0,8}인터넷|인터넷.{0,8}별도/.test(fragment))
     )
       throw new AiFailure("NEEDS_REVIEW");
+    if (/첫\s*달|이번\s*달|한\s*달만|개월만|할인|기간\s*한정|설치비|일시금|가입비/.test(raw))
+      throw new AiFailure("NEEDS_REVIEW");
     if (d.field === "desk") {
       if (
         !/(?:제가|직접|내가|본인)/.test(fragment) ||
@@ -267,6 +342,8 @@ function verifyDraft(p: AiPreview, req: DraftRequest) {
       if (d.frequency !== "once" || d.scope === "room") throw new AiFailure("NEEDS_REVIEW");
       d.scope = "person";
     } else if (d.field === "internet" || d.field === "bills") {
+      if (d.field === "internet" && !roomInternetPrice(raw, fragment))
+        throw new AiFailure("NEEDS_REVIEW");
       if (
         d.frequency !== "month" ||
         d.scope === "person" ||
@@ -285,22 +362,18 @@ function verifyDraft(p: AiPreview, req: DraftRequest) {
       throw new AiFailure("NEEDS_REVIEW");
     d.claim = "priced";
   } else if (d.claim === "included") {
+    const prefix = raw.slice(0, raw.lastIndexOf(fragment)).trim();
+    // Keep the final correction in the parking-fee example, but reject a quote
+    // that starts inside a sentence (e.g. "첫 달만 인터넷은 관리비에 포함돼요").
     if (
       d.field !== "internet" ||
-      !/포함/.test(fragment) ||
-      /별도|따로|미포함|불포함|안|않|아니|제외|없|추가|다만|인데|하지만|주차|유료|할인|조건/.test(
-        fragment.replace(/\s/g, ""),
-      )
+      !explicitInternetInclusion(fragment) ||
+      (prefix && !/[.!]$/.test(prefix) && !/^네[,]?$/.test(prefix)) ||
+      !/^[.!\s]*$/.test(later) ||
+      /이번달|첫달|개월|한시|동안만|대여|일부|신청|설치비|조건|선착순/.test(raw.replace(/\s/g, ""))
     )
       throw new AiFailure("NEEDS_REVIEW");
-  } else if (
-    d.claim === "provided" &&
-    (d.field !== "desk" ||
-      !/제공|사용.{0,6}(가능|돼|있)|쓸 수 있/.test(fragment) ||
-      /않|불가|별도|아니|없|제외|미제공|안됨|안돼|안해|안하|이전세입자|전세입자|유료|렌탈/.test(
-        fragment.replace(/\s/g, ""),
-      ))
-  ) {
+  } else if (d.claim === "provided" && (d.field !== "desk" || !freeTenantDesk(raw, fragment))) {
     throw new AiFailure("NEEDS_REVIEW");
   } else if (d.claim === "priced") throw new AiFailure("NEEDS_REVIEW");
 }

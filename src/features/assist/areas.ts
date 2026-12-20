@@ -8,8 +8,17 @@ import { roomLabel, type Snapshot } from "../compare/model";
 import { selectedDeals, type Preference } from "./state";
 
 export function knownWalk(room: RentalChoice, w: Snapshot): Walk {
-  const saved = w.study?.walks?.[room.id];
-  if (saved) return saved;
+  return w.study?.walks?.[room.id] ?? knownCommute(room, w);
+}
+export function knownCommute(room: RentalChoice, w: Snapshot): Walk {
+  const saved = w.study?.commutes?.[room.id];
+  if (
+    !room.journey &&
+    saved?.fromSchool != null &&
+    saved.toSchool != null &&
+    saved.fromSchool + saved.toSchool === room.dailyMin
+  )
+    return saved;
   const j = room.journey;
   const direct = j && !j.toSchool.shuttle && !j.fromSchool.shuttle ? j : null;
   return {
@@ -70,6 +79,7 @@ export function recommendAreas(w: Snapshot, data: RentalData, filter: Filter, pr
       )
       .map((r) => {
         const directions = knownWalk(r, w);
+        const { toSchool } = knownCommute(r, w);
         const usable = gaps
           .filter((g) => g.active.some((date) => coversDate(r, date)))
           .map((x) => homeBreak(x, directions, pref.restMinutes ?? 0, 10))
@@ -78,9 +88,7 @@ export function recommendAreas(w: Snapshot, data: RentalData, filter: Filter, pr
         const rest =
           pref.restMinutes === null || best === null ? null : usable.some((x) => x.feasible);
         const commute =
-          pref.doorMinutes === null || directions.toSchool === null
-            ? null
-            : directions.toSchool <= pref.doorMinutes;
+          pref.doorMinutes === null || toSchool === null ? null : toSchool <= pref.doorMinutes;
         const window = w.study?.windows?.[r.id];
         const conflict =
           (pref.window === "required" && window === false) ||
@@ -97,7 +105,7 @@ export function recommendAreas(w: Snapshot, data: RentalData, filter: Filter, pr
           best,
           window,
           commute,
-          toSchool: directions.toSchool,
+          toSchool,
           rest,
           confirmed,
           conflict,

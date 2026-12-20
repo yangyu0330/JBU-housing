@@ -157,6 +157,7 @@ export const isRoomPlan = (p: Plan, id: string) =>
   !p.id.startsWith("mix/") && p.terms.every((l) => l.kind === "rent" && l.roomId === id);
 export function deleteRoom(w: Snapshot, id: string) {
   if (w.study?.walks) delete w.study.walks[id];
+  if (w.study?.commutes) delete w.study.commutes[id];
   if (w.study?.visits) delete w.study.visits[id];
   if (w.study?.windows) delete w.study.windows[id];
   const { input } = w;
@@ -192,13 +193,14 @@ export function saveRoom(w: Snapshot, room: RentalChoice, standalone: boolean, t
     )
       delete w.study.windows[room.id];
     if (
-      w.study?.walks &&
-      (previous.areaCode !== room.areaCode ||
-        previous.dailyMin !== room.dailyMin ||
-        JSON.stringify([previous.source, previous.journey]) !==
-          JSON.stringify([room.source, room.journey]))
-    )
-      delete w.study.walks[room.id];
+      previous.areaCode !== room.areaCode ||
+      previous.dailyMin !== room.dailyMin ||
+      JSON.stringify([previous.source, previous.post, previous.journey]) !==
+        JSON.stringify([room.source, room.post, room.journey])
+    ) {
+      if (w.study?.walks) delete w.study.walks[room.id];
+      if (w.study?.commutes) delete w.study.commutes[room.id];
+    }
     input.rent.choices[index] = room;
   }
   let plan = input.plans.find((p) => isRoomPlan(p, room.id));

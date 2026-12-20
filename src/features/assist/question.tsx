@@ -162,6 +162,7 @@ export function CompareVisit({
     ? visitDefaults(w, target.room)
     : { base: null, internet: null, desk: null, internetOption: null, deskOption: null };
   const [costs, set] = useState<VisitCosts>(init);
+  const [reset, resetEditor] = useState(0);
   const form = useRef<HTMLDivElement>(null);
   const { plan, issue } = useMemo(() => evaluate(t, costs), [t, costs]);
   const canEdit = target && editableVisit(w, target.room);
@@ -242,12 +243,13 @@ export function CompareVisit({
             인터넷은 추가 요금이 없을 때와 매달 별도일 때, 책상은 사지 않을 때와 한 번 살 때를
             비교해요.
           </p>
-          <div className="ai-two">
+          <div className="ai-two" key={reset}>
             {costs.internet === null ? (
               <Numeric
                 label="가정할 인터넷 월 추가액"
                 value={costs.internetOption}
                 min={1}
+                clearOnError
                 max={1000000000}
                 onValue={(internetOption) => set({ ...costs, internetOption })}
               />
@@ -259,6 +261,7 @@ export function CompareVisit({
                 label="가정할 책상 구매액"
                 value={costs.deskOption}
                 min={1}
+                clearOnError
                 max={1000000000}
                 onValue={(deskOption) => set({ ...costs, deskOption })}
               />
@@ -274,7 +277,10 @@ export function CompareVisit({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => set({ ...costs, internetOption: 20000, deskOption: 60000 })}
+                onClick={() => {
+                  set({ ...costs, internetOption: 20000, deskOption: 60000 });
+                  resetEditor((v) => v + 1);
+                }}
               >
                 예시 2만 원 · 6만 원
               </Button>

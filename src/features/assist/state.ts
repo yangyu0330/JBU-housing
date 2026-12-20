@@ -33,6 +33,8 @@ export type Preference = Pick<
 export type Study = {
   preferences?: Preference;
   extras?: Partial<Record<TermNo, ExtraBlock[]>>;
+  // Directions for the normal commute and for optional trips between classes may differ.
+  commutes?: Record<string, Walk>;
   walks?: Record<string, Walk>;
   windows?: Record<string, boolean>;
   visits?: Record<string, VisitRecord>;
@@ -283,7 +285,7 @@ export function studyExample(data: RentalData | null) {
   w.study = {
     ...w.study,
     preferences: { ...noPreference, restMinutes: 30, restPriority: "preferred" },
-    walks: {
+    commutes: {
       near: { toSchool: 10, fromSchool: 10 },
       far: { toSchool: 30, fromSchool: 30 },
     },

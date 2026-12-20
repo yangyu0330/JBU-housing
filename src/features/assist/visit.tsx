@@ -21,7 +21,7 @@ import { costPatch, editableVisit, updateCosts, type VisitCosts } from "./visit-
 
 const hints: Record<Focus, string> = {
   internet: "공유기가 보여도 관리비 포함 여부와 별도 월 요금을 물어보세요.",
-  desk: "지금 보이는 책상이 이전 세입자의 물건인지, 입주 후에도 쓸 수 있는지 물어보세요.",
+  desk: "입주 후에도 무료로 쓸 수 있는지 확인하세요. 월 대여료가 있으면 방 수정에서 월별 비용으로 입력하세요.",
   bills: "공용 관리비와 인터넷·수도·난방 등 개별 비용을 구분해 주세요.",
   window: "창을 직접 열 수 있는지 확인하고 실제 계약할 호실과 같은지 물어보세요.",
   travel: "수업이 끝나는 날과 아르바이트가 끝나는 날의 귀가 방법을 따로 확인하세요.",
@@ -268,7 +268,7 @@ function Verification({
               <CheckField checked={checked} onCheck={accept}>
                 {focus === "desk"
                   ? pending.desk === 0
-                    ? "책상 구매 비용이 없음을 확인했어요."
+                    ? "구매 비용과 대여료 등 책상에 추가로 드는 비용이 없음을 확인했어요."
                     : "내가 한 번 지출할 책상 가격을 확인했어요."
                   : "이 방 전체의 월 요금이고 기존 비용과 겹치지 않음을 확인했어요."}
               </CheckField>

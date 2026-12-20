@@ -18,7 +18,12 @@ export function validate(root: HTMLElement | null) {
   );
   if (!invalid) return true;
   reveal(invalid);
-  if (invalid instanceof HTMLInputElement || invalid instanceof HTMLSelectElement)
+  // The inline error is already associated with the field. A second native
+  // popup can cover the next control after the value has been corrected.
+  if (
+    (invalid instanceof HTMLInputElement || invalid instanceof HTMLSelectElement) &&
+    invalid.getAttribute("aria-invalid") !== "true"
+  )
     invalid.reportValidity();
   return false;
 }
@@ -37,6 +42,7 @@ type NumericProps = {
   className?: string;
   ariaLabel?: string;
   disabled?: boolean;
+  clearOnError?: boolean;
 };
 export function Numeric({
   label,
@@ -51,6 +57,7 @@ export function Numeric({
   className,
   ariaLabel,
   disabled,
+  clearOnError = false,
 }: NumericProps) {
   const id = useId();
   const [editing, setEditing] = useState<string | null>(null);
@@ -100,6 +107,7 @@ export function Numeric({
               onValue(number);
             } catch (e) {
               error = e instanceof Error ? e.message : "입력값을 확인해 주세요.";
+              if (clearOnError) onValue(null);
             }
             input.setCustomValidity(error);
             setProblem(error);

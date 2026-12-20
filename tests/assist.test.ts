@@ -62,6 +62,30 @@ const pair = (n: number, internet: number | null = null, desk: number | null = n
 const cls = activeClasses(base.input.schedule, 1, base.decisions?.[1], rules);
 
 describe("저장한 방과 과거 계약", () => {
+  it("공강 이동을 바꿔도 실제 등교 상한 판정이 유지된다", () => {
+    const w = structuredClone(base);
+    w.study!.walks = { far: { fromSchool: 5, toSchool: 5 } };
+    const result = () =>
+      recommendAreas(w, data, w.input.filter, {
+        ...w.study!.preferences!,
+        doorMinutes: 6,
+        doorPriority: "required",
+      }).rows.find((r) => r.area.areaCode === "goyang")!;
+    expect(result().rooms[0]).toMatchObject({
+      best: 50,
+      toSchool: 30,
+      commute: false,
+      conflict: true,
+    });
+    expect(result().match).toBeUndefined();
+    delete w.study!.commutes;
+    expect(result().rooms[0]).toMatchObject({
+      best: 50,
+      toSchool: null,
+      commute: null,
+      confirmed: false,
+    });
+  });
   it("월세 상한 전후 분모가 일치하고 핀 없는 권역도 남는다", () => {
     const estimate = recommendAreas(base, data, base.input.filter, base.study!.preferences!);
     expect(estimate.rows.map((r) => r.group.count).reduce((a, b) => a + b)).toBe(132);

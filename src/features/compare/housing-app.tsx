@@ -341,6 +341,7 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
       );
     if (editor?.replacing) {
       if (next.study?.visits) delete next.study.visits[room.id];
+      if (next.study?.commutes) delete next.study.commutes[room.id];
       if (next.study?.walks) delete next.study.walks[room.id];
       if (next.study?.windows) delete next.study.windows[room.id];
     }
