@@ -1,6 +1,6 @@
 "use client";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button } from "./button";
 import { cn } from "@/lib/format";
@@ -15,6 +15,29 @@ type Props = {
 };
 export function Modal({ title, description, children, onClose, wide, compact }: Props) {
   const previous = useRef<HTMLElement | null>(null);
+  const panel = useRef<HTMLDivElement | null>(null);
+  // Replacing one dialog with another can briefly leave the previous document
+  // listener active. The portals have the same z-index, so DOM order determines
+  // which open dialog is on top. Consume Escape there before document capture.
+  useLayoutEffect(() => {
+    function escape(event: KeyboardEvent) {
+      if (
+        event.key !== "Escape" ||
+        event.isComposing ||
+        event.keyCode === 229 ||
+        event.defaultPrevented
+      )
+        return;
+      const node = panel.current;
+      if (!node?.isConnected) return;
+      const layers = node.ownerDocument.querySelectorAll('[data-jbu-dialog][data-state="open"]');
+      if (layers[layers.length - 1] !== node) return;
+      event.preventDefault();
+      if (!event.repeat) onClose();
+    }
+    window.addEventListener("keydown", escape, true);
+    return () => window.removeEventListener("keydown", escape, true);
+  }, [onClose]);
   return (
     <Dialog.Root
       open
@@ -25,6 +48,8 @@ export function Modal({ title, description, children, onClose, wide, compact }: 
       <Dialog.Portal>
         <Dialog.Overlay className="backdrop" />
         <Dialog.Content
+          ref={panel}
+          data-jbu-dialog=""
           className={cn("dialog", wide && "wide", compact && "compact")}
           {...(!description ? { "aria-describedby": undefined } : {})}
           onOpenAutoFocus={(e) => {

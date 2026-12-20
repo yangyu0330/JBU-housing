@@ -217,3 +217,49 @@ test("R02 · 느린 다운로드 전에도 요일을 바꿀 수 있고 복구 �
   await expect(plan(page, gy).locator(".total")).toHaveText("643.5만 원");
   await expect(headline(page)).toContainText("55만 원");
 });
+
+test("겹쳐 열린 확인창에서 곧바로 Escape를 눌러도 기존 방과 도우미가 남는다", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".stats")).toContainText("1,721건");
+  await click(page, "AI로 자취방 고르기");
+  const d = dialog(page);
+  await click(d, "방 두 곳으로 한 주 체험");
+  await click(d, "동네 추천");
+  await d.getByLabel("희망 월세 상한", { exact: true }).fill("50");
+  await d.locator(".ai-area-row").filter({ hasText: "고양동" }).first().click();
+  await page.evaluate(() => {
+    // Exercise the very first committed DOM, before deferred listeners settle.
+    const observer = new MutationObserver(() => {
+      const modal = Array.from(document.querySelectorAll('[role="dialog"]')).find((node) =>
+        node.textContent?.includes("거래를 교체할까요"),
+      );
+      if (!modal) return;
+      observer.disconnect();
+      modal.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+      document.body.dataset.earlyEscape = "sent";
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  await click(d, "대표 조합 참고");
+  await expect(page.locator("body")).toHaveAttribute("data-early-escape", "sent");
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await click(d, "내 한 주");
+  await expect(d.getByLabel("살펴볼 방", { exact: true })).toHaveValue("rent/far");
+  await d.evaluate((node) => {
+    for (const options of [{ isComposing: true }, { repeat: true }]) {
+      node.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+          ...options,
+        }),
+      );
+    }
+  });
+  await expect(d).toContainText("이 방에서 보내는 일주일");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
