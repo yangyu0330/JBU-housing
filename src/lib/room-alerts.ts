@@ -120,6 +120,17 @@ function compareBoard(state: WatchState, feed: RoomFeed, ids: string[]) {
       continue;
     }
     const saved = [post.id, ...post.earlier].some((id) => ids.includes(id));
+    // A reused post may describe a different unit or contract. A lower number
+    // cannot establish a reduction when the offer itself has changed.
+    if (
+      before.location !== post.location ||
+      before.type !== post.type ||
+      before.loft !== post.loft ||
+      before.termMonths !== post.termMonths
+    ) {
+      if (saved || matchesWatch(post, rules)) push(post, "모집 조건 변경 · 원문에서 가격 확인");
+      continue;
+    }
     // Same variant and same deposit. Never compare a windowless room with a window room.
     for (const price of post.options) {
       if (!saved && !(areaMatch(post, rules) && priceMatch(price, rules))) continue;

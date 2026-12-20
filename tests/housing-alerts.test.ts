@@ -97,6 +97,32 @@ describe("개인 알림의 변경 감지", () => {
       [],
     );
   });
+  it("같은 글의 계약기간·위치·유형·복층 조건이 바뀌면 월세 인하로 안내하지 않는다", () => {
+    const cheaper = { ...original, options: [{ ...price, rentKrw: 350000 }] };
+    const changed: RoomPost[] = [
+      { ...cheaper, termMonths: 6 },
+      { ...cheaper, termMonths: undefined },
+      { ...cheaper, location: "삼송동" },
+      { ...cheaper, type: "고시원" },
+      { ...cheaper, loft: true },
+    ];
+    const general = { ...saved, rules: emptyRules };
+    for (const post of changed) {
+      const next = report(17, [post]);
+      for (const events of [
+        updateWatch(general, next, undefined, []).added,
+        updateWatch(saved, next, undefined, [original.id]).added,
+      ]) {
+        expect(events).toHaveLength(1);
+        expect(events[0].label).toContain("모집 조건 변경");
+        expect(events[0].label).not.toContain("월세 인하");
+      }
+    }
+    expect(updateWatch(saved, report(17, [changed[0]]), undefined, []).added).toEqual([]);
+    expect(updateWatch(saved, report(17, [cheaper]), undefined, []).added[0].label).toContain(
+      "월세 인하",
+    );
+  });
   it("실패, 부분 수집, 기간 만료와 명시적 마감 표시를 구분한다", () => {
     const empty = report(17, []);
     for (const feed of [undefined, { ...empty, partial: true }, { ...empty, stale: true }]) {
