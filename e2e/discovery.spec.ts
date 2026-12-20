@@ -75,6 +75,34 @@ async function open(page: Page, withBoard = true) {
   return dialog(page);
 }
 
+test("보관한 방 · 저장 공간이 부족해도 비교와 재저장은 가능하고 창 오류를 남기지 않는다", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.name));
+  const d = await open(page);
+  await click(d, "매물 가져오기");
+  await fill(d, "매물 내용", "화정동 원룸 월세 500/45 관리비 5만원");
+  await click(d, "조건 읽기");
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      if (k === "jbu.imports.v1") {
+        Storage.prototype.setItem = write;
+        throw new DOMException("Synthetic quota", "QuotaExceededError");
+      }
+      return write.call(this, k, v);
+    };
+  });
+  await click(d, "이 기기에 보관");
+  await expect(d).toContainText("이 브라우저에서 보관할 수 없어요");
+  await expect(button(d, "확인하고 비교하기")).toBeEnabled();
+  expect(await page.evaluate(() => localStorage.getItem("jbu.imports.v1"))).toBeNull();
+  await click(d, "이 기기에 보관");
+  await expect(d).toContainText("보관한 방 1개");
+  expect(errors).toEqual([]);
+});
+
 test("보관한 방 · 두 탭의 월세 및 관리비를 합치고 충돌·삭제를 덮어쓰지 않는다", async ({
   page,
   context,

@@ -7,7 +7,7 @@ import {
   type PrivateListing,
 } from "./listing-import";
 
-import { listingsKey } from "./device-data";
+import { listingsKey, withDeviceLock } from "./device-data";
 export { listingsKey };
 const collection = privateListing
   .array()
@@ -112,6 +112,5 @@ export async function changeListings(
     } else if (raw !== json) localStorage.setItem(listingsKey, json);
     return { rows, error: undefined };
   }
-  if (navigator.locks?.request) return navigator.locks.request(listingsKey, transaction);
-  return transaction();
+  return withDeviceLock(transaction);
 }
