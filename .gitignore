@@ -2,6 +2,7 @@ node_modules/
 .next/
 .room-cache/
 public/ocr/
+public/third-party-notices.txt
 out/
 coverage/
 playwright-report/
