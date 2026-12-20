@@ -211,6 +211,8 @@ export function MarketPanel({
   const [deposit, setDeposit] = useState(initial.deposit);
   const [rent, setRent] = useState(initial.rent);
   const [count, show] = useState(5);
+  const [invalid, flag] = useState(false);
+  const [reset, resetInputs] = useState(0);
   if (!active) return null;
   if (loading) return <small role="status">국토부 최근 계약을 확인하고 있어요.</small>;
   if (!data) return <Failure retry={retry} />;
@@ -236,7 +238,11 @@ export function MarketPanel({
     <section className="substack">
       <h3>{area} 최근 90일 계약</h3>
       <p className="muted">이미 계약된 가격을 참고해요. 현재 빈방 수와는 별개예요.</p>
-      <div className="fields">
+      <div
+        className="fields"
+        key={reset}
+        onChange={(e) => flag(!!e.currentTarget.querySelector("input:invalid"))}
+      >
         <Select
           label="주택 유형"
           value={home}
@@ -253,47 +259,69 @@ export function MarketPanel({
         />
         <Numeric label="월세 한도" unit="man" value={rent} placeholder="전체" onValue={setRent} />
       </div>
-      <div role="status">
-        <strong>신규 계약 {pool.length}건</strong>
-        {pool.length > 0 && <small> · {summary(pool)}</small>}
-      </div>
-      <OtherAreas
-        key={area}
-        deals={matches}
-        area={area}
-        pick={(area, line) => {
-          show(5);
-          pick(area, line);
-        }}
-      />
-      {!pool.length && <small>해당 조건의 계약 표본이 없어요. 가격이나 기간을 넓혀 보세요.</small>}
-      {pool.slice(0, count).map((d, i) => (
-        <div key={i} className="market-row">
-          <div>
-            <strong>
-              보증금 {shortWon(d.depositKrw)} · 월 {shortWon(d.rentKrw)}
-            </strong>
-            <small className="block">
-              {d.signedOn} · {d.house} {d.house === "단독다가구" ? "계약" : "전용"} {d.sqm}㎡ ·{" "}
-              {d.months ? d.months + "개월" : "기간 미상"}
-            </small>
-          </div>
+      {invalid ? (
+        <div className="inset substack">
+          <strong role="status">금액을 고치면 계약 사례를 다시 보여 드려요.</strong>
           <Button
-            variant="outline"
             size="sm"
-            onClick={() => applyPrice(d)}
-            aria-label={
-              d.signedOn + " " + d.house + " 월 " + shortWon(d.rentKrw) + " 가격으로 계산"
-            }
+            variant="outline"
+            onClick={() => {
+              setDeposit(null);
+              setRent(null);
+              flag(false);
+              resetInputs((n) => n + 1);
+            }}
           >
-            가격으로 계산
+            한도 초기화
           </Button>
         </div>
-      ))}
-      {pool.length > count && (
-        <Button size="sm" variant="outline" onClick={() => show((c) => c + 10)}>
-          계약 사례 더 보기
-        </Button>
+      ) : (
+        <>
+          <div role="status">
+            <strong>신규 계약 {pool.length}건</strong>
+            {pool.length > 0 && <small> · {summary(pool)}</small>}
+          </div>
+          <OtherAreas
+            key={area}
+            deals={matches}
+            area={area}
+            pick={(area, line) => {
+              show(5);
+              pick(area, line);
+            }}
+          />
+          {!pool.length && (
+            <small>해당 조건의 계약 표본이 없어요. 가격이나 기간을 넓혀 보세요.</small>
+          )}
+          {pool.slice(0, count).map((d, i) => (
+            <div key={i} className="market-row">
+              <div>
+                <strong>
+                  보증금 {shortWon(d.depositKrw)} · 월 {shortWon(d.rentKrw)}
+                </strong>
+                <small className="block">
+                  {d.signedOn} · {d.house} {d.house === "단독다가구" ? "계약" : "전용"} {d.sqm}㎡ ·{" "}
+                  {d.months ? d.months + "개월" : "기간 미상"}
+                </small>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => applyPrice(d)}
+                aria-label={
+                  d.signedOn + " " + d.house + " 월 " + shortWon(d.rentKrw) + " 가격으로 계산"
+                }
+              >
+                가격으로 계산
+              </Button>
+            </div>
+          ))}
+          {pool.length > count && (
+            <Button size="sm" variant="outline" onClick={() => show((c) => c + 10)}>
+              계약 사례 더 보기
+            </Button>
+          )}
+        </>
       )}
       <Source data={data} />
     </section>

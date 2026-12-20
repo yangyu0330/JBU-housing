@@ -75,6 +75,29 @@ async function open(page: Page, withBoard = true) {
   return dialog(page);
 }
 
+test("잘못된 한도에서 이전 모집 글과 계약 사례를 선택할 수 없다", async ({ page }) => {
+  const d = await open(page);
+  await click(d, "예산");
+  await fill(d, "월세 상한", "45");
+  await expect(d).toContainText("모집 글 1건");
+  await fill(d, "월세 상한", "25만");
+  await expect(d).toContainText("예산을 고치면");
+  await expect(button(d, "이 조건으로 비교")).toHaveCount(0);
+  await click(d, "예산 초기화");
+  await expect(d).toContainText("모집 글 1건");
+  await click(d, "동네별로 찾기");
+  await click(d, "실거래");
+  await fill(d, "월세 한도", "45");
+  await expect(d).toContainText("신규 계약 6건");
+  await fill(d, "월세 한도", "25만");
+  await expect(d).toContainText("금액을 고치면");
+  await expect(d.getByRole("button", { name: /가격으로 계산/ })).toHaveCount(0);
+  await fill(d, "보증금 한도", "음수");
+  await fill(d, "월세 한도", "42");
+  await expect(d).toContainText("금액을 고치면");
+  await fill(d, "보증금 한도", "500");
+  await expect(d).toContainText("신규 계약 3건");
+});
 test("매물 가져오기 · 네이버 링크와 복사본은 이 기기에서 검토 후 비교, 85번 원클릭 왕복비", async ({
   page,
 }) => {

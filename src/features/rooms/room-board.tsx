@@ -303,15 +303,17 @@ function SchoolPosts({
   const [showBudget, setShowBudget] = useState(false);
   const [budget, setBudget] = useState<{ deposit: number | null; rent: number | null }>(noBudget);
   const [reset, setReset] = useState(0);
+  const [invalid, flag] = useState(false);
   const withBudget = budget.deposit !== null || budget.rent !== null;
   const posts = feed?.posts ?? [];
   const isSaved = (post: RoomPost) => [post.id, ...post.earlier].some((id) => ids.includes(id));
   const age = (post: RoomPost) => ageInDays(post.posted, observedAt ?? 0);
   const pool = posts.filter((post) => (!savedOnly || isSaved(post)) && (!month || age(post) < 30));
-  const visible = matchingPosts(pool, budget);
+  const visible = invalid ? [] : matchingPosts(pool, budget);
   const unpriced = pool.filter((post) => !post.options.length).length;
   const count = posts.filter(isSaved).length;
   function clearBudget() {
+    flag(false);
     setBudget(noBudget);
     setReset((n) => n + 1);
   }
@@ -388,7 +390,11 @@ function SchoolPosts({
               </Button>
             </div>
             <div ref={budgetFields} hidden={!showBudget}>
-              <div className="fields" key={reset}>
+              <div
+                className="fields"
+                key={reset}
+                onChange={(e) => flag(!!e.currentTarget.querySelector("input:invalid"))}
+              >
                 <Numeric
                   label="보증금 상한"
                   value={budget.deposit}
@@ -405,7 +411,15 @@ function SchoolPosts({
                 />
               </div>
             </div>
-            {withBudget && (
+            {invalid && (
+              <div className="row">
+                <strong role="status">예산을 고치면 모집 글을 다시 보여 드려요.</strong>
+                <Button size="sm" variant="ghost" onClick={clearBudget}>
+                  예산 초기화
+                </Button>
+              </div>
+            )}
+            {!invalid && withBudget && (
               <div className="row">
                 <small>
                   {[
@@ -421,11 +435,13 @@ function SchoolPosts({
                 </Button>
               </div>
             )}
-            <div role="status" className="board-count">
-              <strong>모집 글 {visible.length}건</strong> · 최신순
-              {withBudget && unpriced > 0 && <small>가격 미정 {unpriced}건 제외</small>}
-            </div>
-            {withBudget && (
+            {!invalid && (
+              <div role="status" className="board-count">
+                <strong>모집 글 {visible.length}건</strong> · 최신순
+                {withBudget && unpriced > 0 && <small>가격 미정 {unpriced}건 제외</small>}
+              </div>
+            )}
+            {!invalid && withBudget && (
               <Button
                 variant="outline"
                 size="sm"
@@ -454,7 +470,7 @@ function SchoolPosts({
               toggle={() => toggle(post)}
             />
           ))}
-          {!visible.length && (
+          {!invalid && !visible.length && (
             <div className="inset substack">
               <strong>
                 {!posts.length && feed.partial
