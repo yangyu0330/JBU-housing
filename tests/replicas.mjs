@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 import { request } from "node:http";
 import { once } from "node:events";
@@ -42,6 +42,7 @@ export async function checkReplicas(environment, db, url) {
     ...environment,
     POSTGRES_PASSWORD: "",
     JBU_USAGE_DB: url,
+    OPENAI_API_KEY: "fixture-ai-local",
     JBU_DEPLOYMENT: "public",
     JBU_APPROVED_SOURCES: "reference,openai,kakao,odsay",
     JBU_SERVICE_ORIGIN: origin,
@@ -138,6 +139,43 @@ export async function checkReplicas(environment, db, url) {
     throw new Error("프로덕션 서버 시작");
   }
   try {
+    const runtimePassword = randomBytes(32).toString("base64url");
+    const {
+      rows: [ddl],
+    } = await db.query(
+      "SELECT format('CREATE ROLE jbu_runtime LOGIN PASSWORD %L',$1::text) AS sql",
+      [runtimePassword],
+    );
+    await db.query(ddl.sql);
+    await db.query(readFileSync(new URL("../db/runtime-grants.sql", import.meta.url), "utf8"));
+    const account = new URL(url);
+    account.username = "jbu_runtime";
+    account.password = runtimePassword;
+    env.JBU_USAGE_DB = account.href;
+    const cli = (args, settings = {}) =>
+      spawnSync(process.execPath, ["--experimental-strip-types", "scripts/ops.mjs", ...args], {
+        env: { ...env, ...settings },
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 12000,
+      });
+    check(
+      cli(["check"], { JBU_OPERATOR: "" }).status === 1,
+      "운영 주체가 미정일 때 공개 실행 차단",
+    );
+    const precheck = cli(["check"]);
+    check(
+      precheck.status === 0 &&
+        !precheck.stdout.includes(runtimePassword) &&
+        !precheck.stdout.includes(proxy),
+      "최소 권한 계정으로 공개 설정과 DB 점검",
+    );
+    check(cli(["pause", "ai"]).status === 1, "웹 계정에서 비상 중지 설정 변경 거절");
+    check(
+      cli(["pause", "ai"], { JBU_USAGE_DB: url }).status === 0 &&
+        cli(["resume", "ai"], { JBU_USAGE_DB: url }).status === 0,
+      "운영 계정에서 중지와 재개",
+    );
     await db.query("TRUNCATE jbu_ops.reservation");
     await db.query("UPDATE jbu_ops.control SET paused=false");
     const a = await start(),
