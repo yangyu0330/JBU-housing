@@ -73,6 +73,68 @@ async function open(page: Page) {
   return d;
 }
 
+test("노선 매물 · 주소와 선택 노선을 동기화하고 새로고침 시 예산은 현재 탭에만 복원한다", async ({
+  page,
+}) => {
+  const d = await open(page);
+  await click(d, "033번");
+  await expect(page).toHaveURL(/\/rooms\?line=033$/);
+  await click(d, "85번");
+  await expect(page).toHaveURL(/\/rooms\?line=85$/);
+  await click(d, "1km로 넓히기 +1");
+  await click(d, "조건");
+  await field(d, "노선 주변 동네").selectOption({ label: "고양동" });
+  await fill(d, "노선 매물 월세 상한", "45");
+  await fill(d, "노선 매물 보증금 상한", "1000");
+  await expect(d).toContainText("월세 45만 원 이하");
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
+    line: "85",
+    stopMeters: "1000",
+    area: "고양동",
+  });
+  await page.reload();
+  await expect(button(d, "85번")).toHaveAttribute("aria-pressed", "true");
+  await expect(button(d, "600m로 좁히기")).toBeVisible();
+  await click(d, "조건 적용");
+  await expect(field(d, "노선 주변 동네")).toHaveValue("고양동");
+  await expect(field(d, "노선 매물 월세 상한")).toHaveValue("45");
+  await expect(field(d, "노선 매물 보증금 상한")).toHaveValue("1000");
+  await click(d, "조건 초기화");
+  await expect(page).toHaveURL(/\/rooms\?line=85&stopMeters=1000$/);
+  await page.reload();
+  await click(d, "조건");
+  await expect(field(d, "노선 매물 월세 상한")).toHaveValue("");
+  await expect(field(d, "노선 매물 보증금 상한")).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL("/");
+});
+
+test("노선 매물 · 방 이름에 가격을 중복 표시하지 않고 계약 수정 후 새 월세로 비교한다", async ({
+  page,
+}) => {
+  const d = await open(page);
+  await click(d, "033번");
+  await click(d, "이 방으로 비교");
+  await expect(field(d, "방 이름")).toHaveValue("고양동 원룸");
+  await click(d, "원문 관리비 8만 원으로 채우기");
+  await fill(d, "자취방 왕복비", "3300");
+  await click(d, "비교에 추가");
+  await click(page, "월~목 · 주 4일");
+  await expect(page.locator("main")).toContainText("고양동 원룸 · 월세 45만 원");
+  await click(page, "바로 비교");
+  await expect(page.locator("main h1")).toContainText("672.96만");
+  await click(page, "상세 수정");
+  await click(page, "다음");
+  await click(page, "계약 수정");
+  await fill(d, "월세", "50");
+  await click(d, "변경 적용");
+  await expect(page.getByText("고양동 원룸", { exact: true })).toBeVisible();
+  await expect(page.locator("main")).toContainText("보증금 1,000만 원 · 월세 50만 원");
+  await click(page, "변경 적용");
+  await expect(page.locator("main h1")).toContainText("732.96만");
+  await expect(page.locator("main h1")).not.toContainText("45만 원");
+});
+
 test("첫 화면 · 스크립트가 늦어도 첫 선택으로 자취방 목록을 연다", async ({ page }) => {
   await stub(page);
   await page.route("**/api/route-offers", (r) => r.fulfill({ json: payload() }));

@@ -35,7 +35,8 @@ import type { MarketBudget } from "./market-panel";
 type Props = {
   alerts: RoomAlerts;
   initial?: BoardTab;
-  routeView?: RouteView;
+  routeView: RouteView;
+  onRouteChange: (view: RouteView) => void;
   close: () => void;
   rooms: RentalChoice[];
   choose: (room: RentalChoice, blank: boolean) => void;
@@ -79,9 +80,7 @@ function RoomCard({
           ? "창문 없는 방"
           : price?.window === "창문 있음"
             ? "창문 있는 방"
-            : price
-              ? label
-              : "";
+            : "";
       room.name = name + (variant ? " · " + variant : "");
       if (price) {
         room.depositKrw = price.depositKrw;
@@ -166,7 +165,15 @@ function RoomCard({
 
 const noBudget = { deposit: null, rent: null };
 export type BoardTab = "route" | "school" | "nearby" | "import" | "lh" | "alerts";
-export function RoomBoard({ close, rooms, choose, alerts, routeView, initial = "route" }: Props) {
+export function RoomBoard({
+  close,
+  rooms,
+  choose,
+  alerts,
+  routeView,
+  onRouteChange,
+  initial = "route",
+}: Props) {
   const [tab, setTab] = useState<BoardTab>(initial);
   const [alertFromSearch, presetAlerts] = useState<RouteAlertPreset>();
   const [nearby, change] = useState<Neighborhood>({ area: "화정동", view: "route" });
@@ -213,7 +220,8 @@ export function RoomBoard({ close, rooms, choose, alerts, routeView, initial = "
         <div hidden={tab !== "route"}>
           <RouteOffersPanel
             active={tab === "route"}
-            initial={routeView}
+            view={routeView}
+            onChange={onRouteChange}
             feed={alerts.offers}
             rooms={rooms}
             choose={choose}

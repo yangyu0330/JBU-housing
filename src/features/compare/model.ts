@@ -319,7 +319,8 @@ type Action =
   | { type: "termPair"; pair: Pair }
   | { type: "start"; demo: boolean }
   | { type: "go"; screen: Screen }
-  | { type: "back" | "edit" | "cancel" | "reset" }
+  | { type: "edit"; fallback?: boolean }
+  | { type: "back" | "cancel" | "reset" }
   | { type: "write" | "apply"; value: Snapshot };
 
 function commit(state: State, saved: Snapshot): State {
@@ -379,8 +380,15 @@ export function reducer(state: State, action: Action): State {
         return state.saved ? { ...state, screen: "result", draft: null } : initialState;
       return { ...state, screen: previous, history: state.history.slice(0, -1) };
     }
-    case "edit":
-      return { ...state, screen: "schedule", history: [], draft: structuredClone(state.saved) };
+    case "edit": {
+      const dorm = action.fallback && state.saved && usesDorm(state.saved);
+      return {
+        ...state,
+        screen: dorm ? "dorm" : "schedule",
+        history: dorm ? ["schedule"] : [],
+        draft: structuredClone(state.saved),
+      };
+    }
     case "cancel":
       return { ...state, screen: "result", history: [], draft: null };
     case "write":

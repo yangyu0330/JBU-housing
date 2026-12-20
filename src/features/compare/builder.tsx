@@ -207,7 +207,7 @@ function DormStep({ w, change, areas }: Section) {
         const invalid = (term.paidAtEntryKrw ?? 0) > fee;
         const amounts = invalid ? null : dormCharges(term, rule);
         return (
-          <section className="card stack" key={t}>
+          <section className="card stack" key={t} data-dorm-term={t}>
             <div className="row wrap-row">
               <h2>
                 <Landmark />

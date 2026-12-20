@@ -192,7 +192,7 @@ test("U21 · 두 학기 선발 대기와 대안", async ({ page }) => {
   await select(page, "1학기 입사", "selected");
   await expect(page.locator(".scenario-list button")).toHaveCount(2);
   await click(page, "대안 수정");
-  await click(page, "다음");
+  await expect(page.getByRole("combobox", { name: "2학기 미선발 시 대안" })).toBeFocused();
   await select(page, "2학기 미선발 시 대안", "r:");
   await expect(button(page, "다음")).toBeVisible();
   await select(page, "2학기 미선발 시 대안", "home");

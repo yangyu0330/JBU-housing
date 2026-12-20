@@ -1,4 +1,6 @@
 import { HousingApp } from "@/features/compare/housing-app";
+import { isBusArea, linesFor } from "@/lib/campus-buses";
+import { defaultRouteView } from "@/lib/route-offers";
 
 export const metadata = {
   title: "033번·85번 노선 매물 · 집부대",
@@ -10,11 +12,19 @@ export default async function Rooms({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const { line, stopMeters } = await searchParams;
+  const { line, stopMeters, area } = await searchParams;
+  const selected = line === "033" || line === "85" ? line : null;
   return (
     <HousingApp
       startNearBus={{
-        line: line === "033" || line === "85" ? line : null,
+        ...defaultRouteView,
+        line: selected,
+        area:
+          typeof area === "string" &&
+          isBusArea(area) &&
+          (!selected || linesFor(area).includes(selected))
+            ? area
+            : null,
         wide: stopMeters === "1000",
       }}
     />

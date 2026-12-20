@@ -2,6 +2,7 @@
 import { AccountProvider } from "../account";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { CircleAlert, RefreshCw } from "lucide-react";
 import { AssistLink, type Page } from "../assist/launch";
 import { studentDemo } from "../assist/visit-math";
@@ -38,7 +39,8 @@ import { CandidateFilters, usePreferences } from "@/features/mobility/analysis";
 import { ScheduleContext } from "@/features/mobility/route-button";
 import { usePlanning } from "@/features/planning/state";
 import { PublicNotices } from "@/features/planning/notices";
-import type { RouteView } from "@/lib/route-offers";
+import { defaultRouteView, type RouteView } from "@/lib/route-offers";
+import { useRouteView } from "../rooms/use-route-view";
 import { RoomBoard, type BoardTab } from "@/features/rooms/room-board";
 import { useRoomAlerts } from "@/features/rooms/use-room-alerts";
 import { DecisionLinks, type View } from "../decision/navigation";
@@ -125,6 +127,7 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
   const [info, setInfo] = useState(false);
   const [notices, setNotices] = useState(false);
   const [board, setBoard] = useState<BoardTab | false>(startNearBus ? "route" : false);
+  const { view: routeView, setView: setRouteView } = useRouteView(startNearBus, !!board);
   const alerts = useRoomAlerts(!!board);
   const [assistant, assist] = useState<Page>();
   const [areaSeed, setSeed] = useState<Snapshot>();
@@ -169,6 +172,16 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
     const from = lastStep.current;
     lastStep.current = state.screen;
     if (focusPlan.current) return;
+    if (from === "result" && state.screen === "dorm") {
+      const picker = document.querySelector<HTMLSelectElement>(
+        'main [data-dorm-term] select[aria-label$="미선발 시 대안"]',
+      );
+      if (picker) {
+        picker.focus({ preventScroll: true });
+        picker.scrollIntoView({ block: "center", behavior: "instant" });
+        return;
+      }
+    }
     const top = from === "areas" ? position.current : 0;
     window.scrollTo({ top, behavior: "instant" });
     const heading = document.querySelector("main h1");
@@ -238,6 +251,7 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
         setBoard(false);
         assist(undefined);
         setSeed(undefined);
+        setRouteView(defaultRouteView);
         dispatch({ type: "reset" });
         if (status === "loading") retry();
       },
@@ -514,6 +528,11 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
               termPair={state.termPairs[state.scenario]}
               setTermPair={(pair) => dispatch({ type: "termPair", pair })}
               loading={loading}
+              editFallback={() => {
+                rememberPair();
+                setProblem("");
+                dispatch({ type: "edit", fallback: true });
+              }}
               edit={() => {
                 rememberPair();
                 setProblem("");
@@ -630,14 +649,21 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
           {board && (
             <RoomBoard
               initial={board}
-              routeView={startNearBus}
+              routeView={routeView}
+              onRouteChange={setRouteView}
               alerts={alerts}
               close={() => setBoard(false)}
               rooms={w?.input.rent.choices ?? []}
               choose={(room, blank) => {
                 setRoomProblem("");
+                const savedRooms = w?.input.rent.choices ?? [];
+                let name = room.name;
+                if (name && !savedRooms.some((r) => r.id === room.id)) {
+                  const names = new Set(savedRooms.map((r) => r.name));
+                  for (let n = 2; names.has(name); n++) name = room.name + " " + n;
+                }
                 setEditor({
-                  room,
+                  room: { ...room, name },
                   blank,
                   quick:
                     !room.imported?.months ||
@@ -718,6 +744,14 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
   return (
     <AccountProvider>
       <AssistLink value={{ open: openAssistant }}>{content}</AssistLink>
+      <footer className="service-links">
+        <Link href="/privacy" target="_blank" rel="noreferrer" prefetch={false}>
+          정보 이용과 삭제<span className="sr-only"> (새 탭)</span>
+        </Link>
+        <a href="/third-party-notices.txt" target="_blank" rel="noreferrer">
+          오픈소스 고지<span className="sr-only"> (새 탭)</span>
+        </a>
+      </footer>
     </AccountProvider>
   );
 }

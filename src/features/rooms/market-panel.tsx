@@ -226,7 +226,7 @@ export function MarketPanel({
   const pool = matches.filter((d) => d.area === area);
   function applyPrice(d: Contract) {
     const room = newRoom(uniqueId("room"));
-    room.name = area + " 과거 계약 " + shortWon(d.rentKrw);
+    room.name = area + " 과거 계약";
     room.depositKrw = d.depositKrw;
     room.rentKrw = d.rentKrw;
     room.monthlyBillsKrw = null;

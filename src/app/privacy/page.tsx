@@ -15,6 +15,7 @@ export const metadata: Metadata = {
 export default async function Privacy() {
   await connection();
   const info = serviceInfo();
+  const policyHere = !!info.origin && info.policy?.replace(/\/$/, "") === info.origin + "/privacy";
   const complete = info.origin && info.operator && info.contact && info.policy;
   return (
     <main className="privacy-page">
@@ -24,6 +25,7 @@ export default async function Privacy() {
       </Link>
       <header>
         <h1>정보 이용과 삭제</h1>
+        {policyHere && <p>집부대 개인정보 처리방침</p>}
         <p>
           기본 비용 비교와 직접 입력은 AI 없이 쓸 수 있어요. 자료를 어디에 보내고 무엇을 남기는지
           먼저 확인하세요.
@@ -44,8 +46,10 @@ export default async function Privacy() {
           브라우저에 남아요. 공용 기기에서는 사용 후 지워 주세요.
         </p>
         <p>
-          작성 중인 비교표와 시간표는 현재 탭에만 있어요. 다른 탭에 열린 비교표도 없애려면 그 탭을
-          닫아 주세요. 브라우저의 알림·마이크·카메라 권한은 사이트 설정에서 따로 변경할 수 있어요.
+          노선 매물의 보증금과 월세 상한은 새로고침해도 유지되도록 목록이 열린 탭에만 저장해요. 공유
+          주소에는 노선·거리·동네만 포함돼요. 조건 초기화로 예산을 지울 수 있어요. 작성 중인
+          비교표와 시간표는 현재 탭에만 있어요. 다른 탭에 열린 비교표도 없애려면 그 탭을 닫아
+          주세요. 브라우저의 알림·마이크·카메라 권한은 사이트 설정에서 따로 변경할 수 있어요.
         </p>
         <ClearSavedData />
       </section>
@@ -145,7 +149,7 @@ export default async function Privacy() {
             서비스 주소 · <a href={info.origin}>{info.origin}</a>
           </p>
         )}
-        {info.policy && (
+        {info.policy && !policyHere && (
           <p>
             <a href={info.policy} target="_blank" rel="noreferrer">
               운영자 개인정보 처리방침

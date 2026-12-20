@@ -37,7 +37,8 @@ import type { RoomAlerts } from "./use-room-alerts";
 
 type Props = {
   active: boolean;
-  initial?: RouteView;
+  view: RouteView;
+  onChange: (view: RouteView) => void;
   feed: RoomAlerts["offers"];
   rooms: RentalChoice[];
   choose: (room: RentalChoice, blank: boolean) => void;
@@ -46,8 +47,7 @@ type Props = {
   directory: (area: BusArea) => void;
   notify: (preset: RouteAlertPreset) => void;
 };
-type Filters = { area: BusArea | null; deposit: number | null; rent: number | null };
-const empty: Filters = { area: null, deposit: null, rent: null };
+const empty = { area: null, deposit: null, rent: null };
 
 function MoreRooms({
   area,
@@ -134,7 +134,7 @@ function OfferCard({
     if (existing) return choose(existing, false);
     const { depositKrw, rentKrw } = fields;
     const room = newRoom(uniqueId("room"));
-    room.name = name + " " + shortWon(rentKrw);
+    room.name = name;
     room.imported = fields;
     room.depositKrw = depositKrw;
     room.rentKrw = rentKrw;
@@ -219,7 +219,8 @@ function OfferCard({
 
 export function RouteOffersPanel({
   active: visibleTab,
-  initial,
+  view,
+  onChange,
   feed,
   rooms,
   choose,
@@ -228,9 +229,8 @@ export function RouteOffersPanel({
   directory,
   notify,
 }: Props) {
-  const [line, setLine] = useState<BusLine | null>(initial?.line ?? null);
-  const [wide, expand] = useState(initial?.wide ?? false);
-  const [filters, apply] = useState<Filters>(empty);
+  const { line, wide, ...filters } = view;
+  const apply = (next: typeof filters) => onChange({ ...view, ...next });
   const [show, open] = useState(false);
   const [form, reset] = useState(0);
   const [invalid, setInvalid] = useState(false);
@@ -261,9 +261,11 @@ export function RouteOffersPanel({
   const withFilters = Object.values(filters).some((v) => v !== null);
   const areas = busAreas.filter((a) => !line || linesFor(a).includes(line));
   const lineChanged = (next: BusLine | null) => {
-    setLine(next);
-    if (filters.area && next && !linesFor(filters.area).includes(next))
-      apply({ ...filters, area: null });
+    onChange({
+      ...view,
+      line: next,
+      area: filters.area && next && !linesFor(filters.area).includes(next) ? null : filters.area,
+    });
   };
   // The parent hides inactive tabs. Keep draft fields mounted so invalid text survives a tab change.
   function card(item: RouteOffer) {
@@ -384,7 +386,12 @@ export function RouteOffersPanel({
         )}
         <div className="row wrap-row route-radius">
           <small>등하교 모두 직선 {wide ? "1km" : "600m"} 이내</small>
-          <Button size="sm" variant="outline" aria-pressed={wide} onClick={() => expand(!wide)}>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-pressed={wide}
+            onClick={() => onChange({ ...view, wide: !wide })}
+          >
             {wide ? "600m로 좁히기" : "1km로 넓히기" + (!invalid && extra ? " +" + extra : "")}
           </Button>
         </div>

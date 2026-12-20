@@ -1,11 +1,24 @@
 import { z } from "zod";
-import { busAreas, savedBus, type BusLine } from "./campus-buses";
+import { busAreas, savedBus, type BusLine, type BusArea } from "./campus-buses";
 import { stopRadius } from "./nearby-stops";
 import { advertisedPrice, ageInDays, postId } from "./room-posts";
 
 export const offerSources = ["wishes", "zalbang"] as const;
 export const offerSource = z.enum(offerSources);
-export type RouteView = { line: BusLine | null; wide: boolean };
+export type RouteView = {
+  line: BusLine | null;
+  wide: boolean;
+  area: BusArea | null;
+  deposit: number | null;
+  rent: number | null;
+};
+export const defaultRouteView: RouteView = {
+  line: null,
+  wide: false,
+  area: null,
+  deposit: null,
+  rent: null,
+};
 export type OfferSource = z.infer<typeof offerSource>;
 export const providerName = { wishes: "위시스", zalbang: "잘방" } as const;
 export const offerDays = 30;

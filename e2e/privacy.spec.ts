@@ -17,6 +17,9 @@ test("이용 안내 · 브라우저 자료만 확인 후 삭제하고 외부 데
     if (r.method() !== "GET") requests.push(r.method());
   });
   await expect(tab.getByRole("heading", { name: "정보 이용과 삭제", exact: true })).toBeVisible();
+  await expect(
+    tab.locator('a[href="/privacy"], a[href="https://yangyu.cloud/privacy"]'),
+  ).toHaveCount(0);
   await expect(tab.locator("#contact")).toContainText("확정되기 전");
   await expect(tab.locator("main")).toContainText("OpenAI");
   await tab.evaluate((names) => {

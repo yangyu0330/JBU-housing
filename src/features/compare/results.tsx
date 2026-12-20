@@ -37,6 +37,7 @@ import type { Planning } from "@/features/planning/state";
 type Actions = RoomActions & {
   configured?: Partial<Record<1 | 2, unknown>>;
   edit: () => void;
+  editFallback: () => void;
   change: Change;
   explore: () => void;
   add: () => void;
@@ -313,7 +314,7 @@ export function Results({
         <section className="card stack">
           <div className="row">
             <h2>수경재 선발 결과별 가정</h2>
-            <Button size="sm" variant="ghost" onClick={actions.edit}>
+            <Button size="sm" variant="ghost" onClick={actions.editFallback}>
               대안 수정
             </Button>
           </div>

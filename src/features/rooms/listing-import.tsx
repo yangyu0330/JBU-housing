@@ -348,7 +348,7 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
     const room = newRoom(uniqueId("room"));
     room.imported = fields;
     room.suggestedBus = bus;
-    room.name = [fields.area, fields.type, shortWon(rentKrw)].filter(Boolean).join(" ");
+    room.name = [fields.area, fields.type].filter(Boolean).join(" ");
     room.rentKrw = rentKrw;
     room.depositKrw = depositKrw;
     room.monthlyBillsKrw = confirmedFee === feeKrw ? feeKrw : null;
