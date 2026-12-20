@@ -115,7 +115,12 @@ export function listingReport(
   function status(provider: keyof RouteFeed) {
     const batch = routeFeed?.[provider];
     return batch
-      ? { checkedAt: batch.checkedAt, partial: batch.partial, stale: !validBatch(batch, now) }
+      ? {
+          checkedAt: batch.checkedAt,
+          partial: batch.partial,
+          rotating: batch.rotating ?? false,
+          stale: !validBatch(batch, now),
+        }
       : null;
   }
   const routeOffers = routeFeed

@@ -5,7 +5,7 @@ import { Confirmation } from "@/components/ui/dialog";
 import { CheckField, Numeric, Select, validate } from "@/components/ui/fields";
 import { districts, noticeUrl } from "@/lib/housing-market";
 import type { RouteAlertPreset } from "@/lib/room-alerts";
-import { offerUrl } from "@/lib/route-offers";
+import { offerSources, providerName, offerUrl } from "@/lib/route-offers";
 import { koreaTime, postUrl } from "@/lib/room-posts";
 import { canReach, emptyRules, matchesWatch, watchLines, type AlertRules } from "@/lib/room-alerts";
 import type { RoomAlerts } from "./use-room-alerts";
@@ -210,13 +210,28 @@ export function AlertsPanel({
             (offers.failed ||
               offers.data?.stale ||
               (offers.data &&
-                Object.values(offers.data.providers).some((r) => !r || r.partial || r.stale)))) ||
+                Object.values(offers.data.providers).some(
+                  (r) => !r || (r.partial && !r.rotating) || r.stale,
+                )))) ||
           (rules.publicNotices &&
             (notices.failed || notices.data?.partial || notices.data?.stale))) && (
           <p className="warn">
             일부 출처를 확인할 수 없어요. 해당 출처가 정상화된 뒤 변경을 확인해요.
           </p>
         )}
+        {watch?.rules.routeOffers &&
+          offerSources.map((source) =>
+            !watch[source] ? (
+              <small key={source}>
+                {providerName[source]} 알림 기준 대기 중 · 처음 확인한 목록부터 비교해요.
+              </small>
+            ) : watch[source]?.incompleteSince ? (
+              <small key={source}>
+                {providerName[source]} 순차 확인 중 · 이전 글은 중복해서 알리지 않고 확인된 월세
+                변화부터 알려드려요.
+              </small>
+            ) : null,
+          )}
         {failed ? (
           <p className="warn" role="alert">
             이 기기에 변경을 저장하지 못했어요. 이전 설정이 남아 있을 수 있어요.

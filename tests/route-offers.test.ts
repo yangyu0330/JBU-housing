@@ -349,9 +349,68 @@ describe("노선별 공개 글 수집", () => {
     expect(first.items).toHaveLength(10);
     expect(first.retryIds).toEqual(["11", "12"]);
     const second = await discover("wishes", now + 21600000, first, read);
-    expect(second.items).toHaveLength(10);
+    expect(second.items).toHaveLength(12);
+    expect(second.items.filter((o) => o.verifiedAt === second.checkedAt)).toHaveLength(10);
+    expect(second.partial).toBe(false);
+    expect(second.items.filter((o) => o.verifiedAt === first.checkedAt)).toHaveLength(2);
     expect(second.items.slice(0, 3).map((o) => o.id)).toEqual(["1", "11", "12"]);
     expect(new Set([...first.items, ...second.items].map((o) => o.id)).size).toBe(12);
+  });
+  it("수집 한도를 넘는 고정 목록도 기준을 세우고 누락과 검증 실패를 구분한다", async () => {
+    let total = 6;
+    const checked = new Set<string>();
+    let failed = "";
+    const read = async (url: string) => {
+      if (url.endsWith("robots.txt")) return "User-agent: *\nAllow: /";
+      if (url.endsWith("/goyang-deogyang"))
+        return (
+          "<html><body>경기 고양시 덕양구 방 " +
+          total +
+          " 개" +
+          Array.from({ length: total }, (_, i) => '<a href="/rooms/' + (i + 1) + '">위치</a>').join(
+            "",
+          ) +
+          "</body></html>"
+        );
+      const id = url.split("/").at(-1)!;
+      checked.add(id);
+      return id === failed ? "<h1>정보 없음</h1>" : lodgingHtml;
+    };
+    const hours = 3600000;
+    const start = await discover("zalbang", now, undefined, read);
+    expect(start).toMatchObject({ partial: true, rotating: true });
+    const second = await discover("zalbang", now + 6 * hours, start, read);
+    expect(second).toMatchObject({ partial: false, rotating: true });
+    expect(second.items).toHaveLength(6);
+    const apply = (state: WatchState, s: typeof start) =>
+      updateWatch(state, undefined, undefined, [], {
+        wishes: null,
+        zalbang: { ...s, stale: false },
+      });
+    const firstView = apply({ rules: emptyRules, events: [] }, start);
+    expect(firstView.next.zalbang?.items).toHaveLength(5);
+    const next = apply(firstView.next, second);
+    expect(next.next.zalbang?.items).toHaveLength(6);
+    expect(next.added).toEqual([]);
+    expect(
+      freshOffers({ wishes: null, zalbang: { ...second, stale: false } }, now + 18 * hours),
+    ).toHaveLength(5);
+    failed = "1";
+    const third = await discover("zalbang", now + 12 * hours, second, read);
+    expect(third.rotating).toBeUndefined();
+    expect(third.partial).toBe(true);
+    expect(third.items.some((o) => o.id === failed)).toBe(false);
+    expect(apply(next.next, third).changed).toBe(false);
+    failed = "";
+    total = 32;
+    checked.clear();
+    let current = third;
+    for (let i = 0; i < 9; i++) {
+      current = await discover("zalbang", now + (18 + 6 * i) * hours, current, read);
+      expect(current.items.length).toBeLessThanOrEqual(15);
+      expect(current.items.filter((o) => o.verifiedAt === current.checkedAt)).toHaveLength(5);
+    }
+    expect(checked.size).toBe(32);
   });
   it("정책 변경과 호출 제한은 즉시 중단하고, 형식이 바뀐 상세 글은 재확인한다", async () => {
     const blocked = vi.fn(async () => "User-agent: *\nDisallow: /");
@@ -507,6 +566,17 @@ describe("통학권 필터와 알림", () => {
     const result = update(start.next, nextFeed);
     expect(result.added).toHaveLength(2);
     expect(result.added[0].label).toContain("월세 인하");
+    expect(result.added[0].label).toContain("월 합계 53만 원 → 48만 원 (감소)");
+    for (const [feeKrw, expected] of [
+      [150000, "월 합계 53만 원 → 55만 원 (증가)"],
+      [130000, "(동일)"],
+      [null, "월 합계 변동 확인 필요"],
+    ] as const) {
+      const fees = batch([{ ...room, rentKrw: 400000, feeKrw } as RouteOffer], now + 21600000);
+      expect(update(start.next, { wishes: fees, zalbang: null }).added[0].label).toContain(
+        expected,
+      );
+    }
     expect(result.added[1].target).toEqual({ type: "offer", source: "wishes", id: "91" });
     expect(watchState.safeParse(result.next).success).toBe(true);
     expect(update(result.next, nextFeed).added).toEqual([]);

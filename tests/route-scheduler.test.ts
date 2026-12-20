@@ -58,7 +58,7 @@ it("방문 없이 서버에서 자동 갱신하며 실패한 출처만 2시간 �
     await vi.advanceTimersByTimeAsync(1);
     expect(crawl).toHaveBeenCalledTimes(4);
     expect(save).toHaveBeenCalledTimes(3);
-    expect(save.mock.calls.at(-1)?.[0]).toBe("route-zalbang-v1.json");
+    expect(save.mock.calls.at(-1)?.[0]).toBe("route-zalbang-v2.json");
     await vi.advanceTimersByTimeAsync(2 * hour - 1);
     expect(crawl).toHaveBeenCalledTimes(4);
     await vi.advanceTimersByTimeAsync(1);
@@ -69,7 +69,7 @@ it("방문 없이 서버에서 자동 갱신하며 실패한 출처만 2시간 �
       expect.objectContaining({ archiveStep: 1 }),
     );
     expect(save).toHaveBeenLastCalledWith(
-      "route-wishes-v1.json",
+      "route-wishes-v2.json",
       expect.objectContaining({ archiveStep: 2 }),
     );
     await vi.advanceTimersByTimeAsync(4 * hour);

@@ -148,6 +148,7 @@ function OfferCard({
         <small>
           {item.posted} 등록
           {item.updated !== item.posted ? " · " + item.updated.slice(5) + " 수정" : ""}
+          {item.verifiedAt && " · " + koreaTime(Date.parse(item.verifiedAt)).slice(5) + " 확인"}
         </small>
       </div>
       {item.source === "wishes" ? (
@@ -242,7 +243,10 @@ export function RouteOffersPanel({
   const problem = !!(
     failed ||
     data?.stale ||
-    (sources && offerSources.some((s) => !active.includes(s) || sources[s]?.partial))
+    (sources &&
+      offerSources.some(
+        (s) => !active.includes(s) || (sources[s]?.partial && !sources[s]?.rotating),
+      ))
   );
   const available = active.length > 0;
   const full = freshOffers(data?.stale ? undefined : sources, observedAt);
@@ -390,6 +394,11 @@ export function RouteOffersPanel({
           공개 글과 양방향 정류장을 확인하고 있어요.
         </p>
       )}
+      {sources && offerSources.some((s) => sources[s]?.rotating && active.includes(s)) && (
+        <small className="note">
+          매물을 나누어 확인하고 있어요. 개별 확인 시각부터 18시간 이내인 글만 보여드려요.
+        </small>
+      )}
       {problem && (
         <div className="warn substack" role="status">
           <p>
@@ -445,7 +454,13 @@ export function RouteOffersPanel({
                 {batch
                   ? koreaTime(Date.parse(batch.checkedAt)) +
                     " " +
-                    (!active.includes(s) ? "갱신 지연" : batch.partial ? "일부 확인" : "확인")
+                    (!active.includes(s)
+                      ? "갱신 지연"
+                      : batch.rotating
+                        ? "순차 확인"
+                        : batch.partial
+                          ? "일부 확인"
+                          : "확인")
                   : "확인 불가"}
               </small>
             );

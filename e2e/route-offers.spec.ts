@@ -225,6 +225,7 @@ test("노선 매물 · 033번 새 글과 가격 인하를 한 번씩만 전하�
   await click(d, "맞춤 알림 2");
   await expect(d.locator(".watch-item")).toHaveCount(2);
   await expect(d).toContainText("월세 인하 45만 원 → 41만 원");
+  await expect(d).toContainText("월 합계 53만 원 → 49만 원 (감소)");
   await expect(d).toContainText("새로 찾은 글");
   await expect(d.locator(".watch-item").last()).toHaveAttribute(
     "href",
@@ -235,6 +236,42 @@ test("노선 매물 · 033번 새 글과 가격 인하를 한 번씩만 전하�
   await expect(button(d, "이 방으로 비교")).toHaveCount(2);
   await click(d, "맞춤 알림");
   await expect(d).toContainText("새 소식 0건");
+});
+
+test("노선 매물 · 순차 조회 중 첫 묶음과 뒤늦게 확인된 기존 글을 새 글로 알리지 않는다", async ({
+  page,
+}) => {
+  let step = 0;
+  await stub(page);
+  await page.route("**/api/route-offers", (r) => {
+    const feed = payload(step);
+    return r.fulfill({
+      json: {
+        ...feed,
+        providers: {
+          wishes: {
+            ...feed.providers.wishes,
+            partial: step === 0,
+            rotating: true,
+            items: feed.providers.wishes.items.map((o) => ({ ...o, verifiedAt: feed.checkedAt })),
+          },
+          zalbang: null,
+        },
+      },
+    });
+  });
+  await page.goto("/rooms");
+  const d = dialog(page);
+  await expect(d).toContainText("나누어 확인");
+  await click(d, "새 방 알림");
+  await click(d, "맞춤 알림 켜기");
+  await expect(d).toContainText("위시스 순차 확인 중");
+  await expect(d).toContainText("잘방 알림 기준 대기 중");
+  step = 2;
+  await page.reload();
+  await click(d, "맞춤 알림 1");
+  await expect(d).toContainText("월 합계 53만 원 → 49만 원");
+  await expect(d.locator(".watch-item")).not.toContainText("새로 찾은 글");
 });
 
 test("노선 매물 · 작은 화면과 데스크톱에서 지도 링크, 예산과 노선 버튼의 접근성을 확인한다", async ({

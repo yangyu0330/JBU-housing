@@ -30,6 +30,7 @@ const base = {
   area: z.enum(busAreas),
   posted: z.iso.date(),
   updated: z.iso.date(),
+  verifiedAt: z.iso.datetime().optional(),
   trips: trip.array().min(1).max(2),
 };
 // No free-form text, detailed address, coordinates, media or contact data in the index.
@@ -59,7 +60,9 @@ export type RouteOffer = z.infer<typeof routeOffer>;
 export const routeSnapshot = z.strictObject({
   checkedAt: z.iso.datetime(),
   partial: z.boolean(),
-  items: routeOffer.array().max(16),
+  // A scheduled rotation may combine up to three six-hour batches.
+  rotating: z.literal(true).optional(),
+  items: routeOffer.array().max(30),
 });
 export type RouteSnapshot = z.infer<typeof routeSnapshot>;
 const routeBatch = routeSnapshot.extend({ stale: z.boolean() });
@@ -73,8 +76,11 @@ export const routeFeed = z
     offerSources.every((source) => {
       const items = r[source]?.items ?? [];
       return (
-        items.every((item) => item.source === source) &&
-        new Set(items.map((item) => item.id)).size === items.length
+        items.every(
+          (item) =>
+            item.source === source &&
+            (!item.verifiedAt || Date.parse(item.verifiedAt) <= Date.parse(r[source]!.checkedAt)),
+        ) && new Set(items.map((item) => item.id)).size === items.length
       );
     }),
   );
@@ -82,6 +88,16 @@ export type RouteFeed = z.infer<typeof routeFeed>;
 export function recentOffer(o: Pick<RouteOffer, "updated">, now: number) {
   const age = ageInDays(o.updated, now);
   return age >= 0 && age < offerDays;
+}
+
+export function verifiedRecently(checkedAt: string, now: number) {
+  const age = now - Date.parse(checkedAt);
+  return age >= -60_000 && age < routeMaxHours * 3600_000;
+}
+export function confirmedOffers(batch: RouteBatch, now: number) {
+  return batch.items.filter(
+    (item) => recentOffer(item, now) && verifiedRecently(item.verifiedAt ?? batch.checkedAt, now),
+  );
 }
 
 export function eligibleTrips(o: RouteOffer, line?: BusLine | null, radius = stopRadius) {
@@ -106,15 +122,14 @@ export function matchOffer(o: RouteOffer, f: OfferFilters, radius = stopRadius) 
 }
 export function validBatch(batch: RouteBatch | null, now: number) {
   if (!batch || batch.stale) return false;
-  const age = now - Date.parse(batch.checkedAt);
-  return age >= -60_000 && age < routeMaxHours * 3600_000;
+  return verifiedRecently(batch.checkedAt, now);
 }
 export function freshOffers(feed: RouteFeed | undefined, now: number) {
   if (!feed) return [];
   return offerSources
     .flatMap((s) => {
       const batch = feed[s];
-      return batch && validBatch(batch, now) ? batch.items.filter((x) => recentOffer(x, now)) : [];
+      return batch && validBatch(batch, now) ? confirmedOffers(batch, now) : [];
     })
     .sort((a, b) => b.updated.localeCompare(a.updated) || b.posted.localeCompare(a.posted));
 }

@@ -3,6 +3,7 @@ import { busInfo, isBusArea, linesFor } from "./campus-buses";
 import { district, districtFor, liveNotice, liveStage, type NoticesFeed } from "./housing-market";
 import {
   advertisedPrice,
+  koreaTime,
   postId,
   postName,
   roomSnapshot,
@@ -10,7 +11,9 @@ import {
   type RoomPost,
 } from "./room-posts";
 import {
+  confirmedOffers,
   matchOffer,
+  type RouteOffer,
   widerRadius,
   offerSources,
   offerSource,
@@ -61,12 +64,18 @@ const noticeState = z.strictObject({
   checkedAt: z.iso.datetime(),
   items: liveNotice.array().max(100),
 });
+const offerHistory = routeSnapshot.pick({ checkedAt: true, items: true }).extend({
+  // A rotating source can omit a still-open room. Remember recent IDs without
+  // displaying expired prices or treating an omission as a closure.
+  knownIds: postId.array().max(256).optional(),
+  incompleteSince: z.iso.datetime().optional(),
+});
 export const watchState = z.strictObject({
   rules: rulesSchema,
   board: roomSnapshot.pick({ checkedAt: true, posts: true }).optional(),
   notices: noticeState.optional(),
-  wishes: routeSnapshot.pick({ checkedAt: true, items: true }).optional(),
-  zalbang: routeSnapshot.pick({ checkedAt: true, items: true }).optional(),
+  wishes: offerHistory.optional(),
+  zalbang: offerHistory.optional(),
   events: event.array().max(25),
 });
 export type WatchState = z.infer<typeof watchState>;
@@ -162,6 +171,30 @@ function compareBoard(state: WatchState, feed: RoomFeed, ids: string[]) {
   return events;
 }
 
+type Monthly = Extract<RouteOffer, { source: "wishes" }>;
+function lowerRent(previous: Monthly, item: Monthly) {
+  const label = "월세 인하 " + shortWon(previous.rentKrw) + " → " + shortWon(item.rentKrw);
+  if (previous.feeKrw == null || item.feeKrw == null)
+    return label + " · 관리비 미확인으로 월 합계 변동 확인 필요";
+  const before = previous.rentKrw + previous.feeKrw,
+    after = item.rentKrw + item.feeKrw;
+  const direction = after > before ? "증가" : after < before ? "감소" : "동일";
+  return (
+    label +
+    " · 관리비 " +
+    shortWon(previous.feeKrw) +
+    " → " +
+    shortWon(item.feeKrw) +
+    " · 월 합계 " +
+    shortWon(before) +
+    " → " +
+    shortWon(after) +
+    " (" +
+    direction +
+    ")"
+  );
+}
+
 export function updateWatch(
   state: WatchState,
   feed: RoomFeed | undefined,
@@ -206,30 +239,50 @@ export function updateWatch(
     for (const source of offerSources) {
       const batch = routes[source],
         previous = state[source];
-      if (!batch || !fresh(previous?.checkedAt, batch)) continue;
+      if (!batch || batch.stale || (batch.partial && !batch.rotating)) continue;
+      const checked = Date.parse(batch.checkedAt);
+      if (previous && checked <= Date.parse(previous.checkedAt)) continue;
+      const items = confirmedOffers(batch, checked);
+      const knownIds = previous?.knownIds ?? previous?.items.map((item) => item.id) ?? [];
       if (previous)
-        for (const item of batch.items) {
+        for (const item of items) {
           if (!matchOffer(item, state.rules, state.rules.routeWide ? widerRadius : undefined))
             continue;
           const was = previous.items.find((p) => p.source === source && p.id === item.id);
-          const reduced =
-            was?.source === "wishes" &&
-            item.source === "wishes" &&
-            was.depositKrw === item.depositKrw &&
-            was.rentKrw > item.rentKrw &&
-            was.area === item.area &&
-            was.kind === item.kind;
-          if (was && !reduced) continue;
-          const label = reduced
-            ? "월세 인하 " + shortWon(was.rentKrw) + " → " + shortWon(item.rentKrw)
-            : "새로 찾은 글";
+          let label = "새로 찾은 글";
+          if (was) {
+            if (
+              was.source !== "wishes" ||
+              item.source !== "wishes" ||
+              was.depositKrw !== item.depositKrw ||
+              was.rentKrw <= item.rentKrw ||
+              was.area !== item.area ||
+              was.kind !== item.kind ||
+              was.posted !== item.posted
+            )
+              continue;
+            label = lowerRent(was, item);
+          } else {
+            // The first rotation establishes a baseline, it is not a wave of new posts.
+            if (
+              knownIds.includes(item.id) ||
+              (previous.incompleteSince &&
+                item.posted <= koreaTime(Date.parse(previous.incompleteSince)).slice(0, 10))
+            )
+              continue;
+          }
           added.push({
             at: batch.checkedAt,
             target: { type: "offer", source, id: item.id },
             label: providerName[source] + " · " + item.area + " " + item.kind + " · " + label,
           });
         }
-      next[source] = { checkedAt: batch.checkedAt, items: batch.items };
+      next[source] = {
+        checkedAt: batch.checkedAt,
+        items,
+        knownIds: [...new Set([...items.map((o) => o.id), ...knownIds])].slice(0, 256),
+        ...(batch.partial ? { incompleteSince: previous?.incompleteSince ?? batch.checkedAt } : {}),
+      };
     }
   }
   next.events = [...added, ...state.events].slice(0, 25);

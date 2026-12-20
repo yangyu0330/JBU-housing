@@ -12,6 +12,7 @@ import {
   routeOffer,
   routeSnapshot,
   widerRadius,
+  verifiedRecently,
   type OfferSource,
   type RouteOffer,
 } from "@/lib/route-offers";
@@ -28,6 +29,8 @@ export const crawlState = routeSnapshot.extend({
   archiveAnchor: z.int().positive().max(99999).optional(),
   lastPage: z.int().positive().max(99999).optional(),
   retryIds: postId.array().max(16),
+  // Only the server needs to remember which non-matching pages it already checked.
+  inspected: z.strictObject({ id: postId, at: z.iso.datetime() }).array().max(30).optional(),
 });
 export type CrawlState = z.infer<typeof crawlState>;
 
@@ -368,36 +371,55 @@ export async function discover(
   }
   const cap = source === "wishes" ? 10 : 5;
   const candidates = [...ids];
-  const waiting = previous?.retryIds.filter((id) => ids.has(id)) ?? [];
-  // Give the latest index a slot, then drain the outstanding queue before
-  // reading the rest. Repeating the same popular first page must not starve it.
+  const pending = previous?.retryIds.find((id) => id !== candidates[0] && ids.has(id));
+  // Reserve one place for the newest room and resume at the first deferred ID.
+  // A bounded retry queue alone can starve candidates beyond its last slot.
+  const cursor = pending ? candidates.indexOf(pending) : 1;
   const order =
-    candidates.length > cap && waiting.length
-      ? [...new Set([candidates[0], ...waiting, ...candidates])]
+    candidates.length > cap
+      ? [candidates[0], ...candidates.slice(cursor), ...candidates.slice(1, cursor)]
       : candidates;
   const retryIds = order.slice(cap, cap + 16);
   const items: RouteOffer[] = [];
+  const checkedAt = new Date(now).toISOString();
+  const inspected: { id: string; at: string }[] = [];
   const parse = source === "wishes" ? wishesOffer : zalbangOffer;
   for (const id of order.slice(0, cap)) {
     let html: string;
     try {
       html = await get(offerUrl({ source, id }));
     } catch (error) {
-      if (error instanceof PublicResponseError && [404, 410].includes(error.status)) continue;
+      if (error instanceof PublicResponseError && [404, 410].includes(error.status)) {
+        inspected.push({ id, at: checkedAt });
+        continue;
+      }
       // A disallow, rate limit, network or access error stops this host immediately.
       throw error;
     }
     try {
       const item = parse(html, id, now);
-      if (item) items.push(item);
+      inspected.push({ id, at: checkedAt });
+      if (item) items.push({ ...item, verifiedAt: checkedAt });
     } catch {
       if (retryIds.length < 16) retryIds.push(id);
       partial = true;
     }
   }
+  // Carry over only pages deliberately deferred by the cap. A failed parse,
+  // a closed room and a delisted link must never resurrect an earlier price.
+  const deferred = new Set(order.slice(cap));
+  for (const entry of previous?.inspected ?? []) {
+    if (inspected.length >= 3 * cap) break;
+    if (!deferred.delete(entry.id) || !verifiedRecently(entry.at, now)) continue;
+    inspected.push(entry);
+    const prior = previous?.items.find((o) => o.id === entry.id);
+    if (prior && prior.verifiedAt === entry.at && recentOffer(prior, now)) items.push(prior);
+  }
   return crawlState.parse({
-    checkedAt: new Date(now).toISOString(),
-    partial: partial || retryIds.length > 0,
+    checkedAt,
+    partial: partial || inspected.length < candidates.length,
+    ...(!partial && candidates.length > cap ? { rotating: true } : {}),
+    inspected,
     items,
     archiveStep,
     archiveAnchor,

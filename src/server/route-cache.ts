@@ -1,6 +1,6 @@
 import {
   routeFeed,
-  recentOffer,
+  confirmedOffers,
   routeMaxHours,
   type OfferSource,
   type RouteBatch,
@@ -15,7 +15,7 @@ export function routeFeedMode() {
 }
 function sourceStorage(source: OfferSource) {
   return diskStorage(
-    "route-" + source + "-v1.json",
+    "route-" + source + "-v2.json",
     crawlState.refine((snapshot) => snapshot.items.every((o) => o.source === source)),
   );
 }
@@ -32,14 +32,15 @@ function collector(source: OfferSource) {
   return async (): Promise<RouteBatch | null> => {
     const result = await load();
     if (!result) return null;
-    const { partial, checkedAt, stale, items } = result;
+    const { partial, checkedAt, stale, rotating } = result;
     const now = Date.now();
     // Never serve yesterday's room as active when today's status check failed.
     return {
       checkedAt,
       stale,
       partial,
-      items: stale ? [] : items.filter((o) => recentOffer(o, now)),
+      ...(rotating ? { rotating } : {}),
+      items: stale ? [] : confirmedOffers(result, now),
     };
   };
 }
