@@ -53,9 +53,21 @@ for (const [path, item] of Object.entries(lock.packages).sort(([a], [b]) =>
     .filter((f) => f.isFile() && recognized.test(f.name))
     .map((f) => f.name)
     .sort();
-  const text = files.length
-    ? files.map((file) => read(join(path, file))).join("\n\n")
-    : missing(name, path, manifest);
+  // libvips ships a separate binary on macOS and Linux. Its licensing
+  // table is in README.md. On Windows it ships with the native sharp addon.
+  const notices = files.map((file) => read(join(path, file)));
+  if (name.startsWith("@img/sharp-") && String(manifest.license).includes("LGPL")) {
+    const table = read(join(path, "README.md"));
+    if (!table.includes("libvips") || !table.includes("LGPLv3"))
+      throw new Error("Check the libvips distribution notice for " + name);
+    notices.push(
+      table,
+      "https://github.com/lovell/sharp-libvips",
+      read("third-party/libvips/LGPL-3.txt"),
+      read("third-party/libvips/GPL-3.txt"),
+    );
+  }
+  const text = notices.length ? notices.join("\n\n") : missing(name, path, manifest);
   if (!text) throw new Error("Empty license for " + name);
   entries.push([name + "@" + version + " · " + String(item.license ?? manifest.license), text]);
 }
