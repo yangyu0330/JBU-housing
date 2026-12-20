@@ -1,3 +1,4 @@
+import { channel } from "node:diagnostics_channel";
 import { chromium } from "@playwright/test";
 import { localProduction } from "./synthetic-server.mjs";
 
@@ -68,7 +69,15 @@ async function check(origin) {
       "--disable-background-networking",
     ],
   });
+  const disconnect = process.argv.includes("--disconnect");
+  const complete = channel("jbu.live.finish");
+  const onFinish = ({ confirmed, seconds }) => {
+    report.serverClosed = confirmed;
+    report.serverSeconds = seconds;
+  };
   const report = {
+    disconnect,
+    serverClosed: false,
     offer: 0,
     backup: 0,
     audio: false,
@@ -76,6 +85,7 @@ async function check(origin) {
     tracksEnded: false,
     closed: false,
   };
+  complete.subscribe(onFinish);
   let stage = "init";
   try {
     const page = await browser.newPage({
@@ -133,14 +143,19 @@ async function check(origin) {
       await page.waitForTimeout(200);
     }
     stage = "stop";
-    await button("종료").click();
+    const stopping = Date.now();
+    if (disconnect) await page.evaluate(() => window.__synthetic.dc.close());
+    else await button("종료").click();
     await page.waitForFunction(
       () =>
         window.__synthetic.tracks.length === 2 &&
         window.__synthetic.tracks.every((t) => t.readyState === "ended"),
     );
     report.tracksEnded = true;
-    await page.waitForFunction(() => window.__synthetic.closed, null, { timeout: 6000 });
+    report.stoppedWithinMs = Date.now() - stopping;
+    if (!disconnect)
+      await page.waitForFunction(() => window.__synthetic.closed, null, { timeout: 6000 });
+    for (let n = 0; n < 60 && !report.serverClosed; n++) await page.waitForTimeout(150);
     Object.assign(
       report,
       await page.evaluate(() => {
@@ -155,7 +170,8 @@ async function check(origin) {
     if (
       !report.audio ||
       !report.video ||
-      !report.closed ||
+      (!disconnect && !report.closed) ||
+      !report.serverClosed ||
       report.offer !== 201 ||
       report.backup !== 202
     )
@@ -164,6 +180,7 @@ async function check(origin) {
   } catch {
     process.exitCode = 1;
   } finally {
+    complete.unsubscribe(onFinish);
     await browser.close();
     console.log(JSON.stringify({ stage, ...report }));
   }

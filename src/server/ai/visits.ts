@@ -1,3 +1,4 @@
+import { channel } from "node:diagnostics_channel";
 import { requestDigest, usageFault } from "../usage";
 import { usagePool } from "../usage-db";
 import { hosted, accessIssues } from "../deployment";
@@ -51,6 +52,7 @@ function startGuard(
     stopOnly,
     onFinish: (confirmed, seconds) => {
       active().delete(tag);
+      channel("jbu.live.finish").publish({ confirmed, seconds, recovery: stopOnly });
       if (confirmed) {
         if (owner.shared) void confirmVisit(record).catch(usageFault);
         console.info(JSON.stringify({ event: "jbu.live.closed", seconds, recovery: stopOnly }));
