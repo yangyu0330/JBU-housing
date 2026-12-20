@@ -26,6 +26,7 @@ export type Tools = {
   choose: (plan: string, reference?: boolean) => void;
   commit: (next: Snapshot, message: string, go?: Page) => boolean;
   pick: (room: RentalChoice, source: Snapshot, blank?: boolean) => void;
+  editRoom: (room: RentalChoice) => void;
   go: (page: Page, focus?: Focus, phrasing?: string) => void;
   phrasing?: { focus: Focus; sentence: string };
   term: TermNo;
@@ -38,7 +39,12 @@ export function RoomSwitch({ tools, other = false }: { tools: Tools; other?: boo
   const { rooms, target, reference, choose, data } = tools;
   const options = rooms.map(
     ({ room, planId }) =>
-      [planId, roomLabel(room, data?.areas ?? []) + " · 월세 " + shortWon(room.rentKrw)] as const,
+      [
+        planId,
+        roomLabel(room, data?.areas ?? [], tools.w.input.rent.choices) +
+          " · 월세 " +
+          shortWon(room.rentKrw),
+      ] as const,
   );
   if (!rooms.length)
     return (
@@ -71,7 +77,7 @@ export function RoomSwitch({ tools, other = false }: { tools: Tools; other?: boo
           const status = tools.w.study?.windows?.[item.room.id];
           return (
             <small key={item.planId} className={status === false ? "warn" : ""}>
-              {roomLabel(item.room, data?.areas ?? [])} · 외부 창문 필수
+              {roomLabel(item.room, data?.areas ?? [], tools.w.input.rent.choices)} · 외부 창문 필수
               {status === undefined ? " · 현장 확인 전" : status ? " · 충족" : " · 미충족"}. 비용
               순위에는 포함하지 않아요.
             </small>

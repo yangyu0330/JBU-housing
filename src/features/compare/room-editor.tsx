@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { DoorOpen, House, Route } from "lucide-react";
-import { Modal } from "@/components/ui/dialog";
+import { Confirmation, Modal } from "@/components/ui/dialog";
 import { Button, Toggle } from "@/components/ui/button";
 import { CheckField, Fold, Numeric, Select, reveal, validate } from "@/components/ui/fields";
 import { firstYm, rules } from "@/config";
@@ -26,6 +26,7 @@ import {
   saveRoom,
   selectedInput,
   roomLabel,
+  roomName,
   usesHomeRoute,
 } from "./model";
 import { Billing, Spans } from "./billing";
@@ -98,6 +99,17 @@ export function RoomEditor({
   const [error, setError] = useState("");
   const [relink, setRelink] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const [discard, setDiscard] = useState(false);
+  const draft = { room, home, targets, standalone, price, relink };
+  const [initialDraft] = useState(() => JSON.stringify(draft));
+  function requestClose() {
+    if (
+      initialDraft !== JSON.stringify(draft) ||
+      form.current?.querySelector('input[aria-invalid="true"]')
+    )
+      setDiscard(true);
+    else close();
+  }
   const quickBills = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!focusFunding) return;
@@ -216,7 +228,7 @@ export function RoomEditor({
       if (price.rentKrw === null || price.depositKrw === null)
         throw new Error("보증금과 월세를 입력해 주세요.");
       save(
-        { ...room, source, name: room.name?.trim() || roomLabel(room, areas) },
+        { ...room, source, name: roomName(room, areas) },
         needsHome ? home : undefined,
         standalone,
         targets,
@@ -229,7 +241,7 @@ export function RoomEditor({
   }
   const title = copy ? "조건 복사" : replacing ? "거래 교체" : isEdit ? "계약 수정" : "자취방 추가";
   return (
-    <Modal title={title} onClose={close} wide>
+    <Modal title={title} onClose={requestClose} wide>
       <form
         className="stack editor-form"
         noValidate
@@ -248,7 +260,7 @@ export function RoomEditor({
                 : room.notice
                   ? "공공임대 비교"
                   : room.areaCode
-                    ? roomLabel({ ...room, name: undefined }, areas)
+                    ? roomName({ ...room, name: undefined }, areas)
                     : "내가 찾은 방"}
             </h3>
             <span className="badge">
@@ -263,7 +275,12 @@ export function RoomEditor({
           </div>
           {room.notice && <NoticeSource room={room} editing />}
           {room.post && <PostSource room={room} />}
-          {room.imported && <ListingSource item={room.imported} />}
+          {room.imported && (
+            <>
+              <ListingSource item={room.imported} />
+              <strong>비교에 사용할 계약 조건</strong>
+            </>
+          )}
           <PublicSource room={room} />
           {source.kind !== "manual" ? (
             <p className="muted">
@@ -277,11 +294,14 @@ export function RoomEditor({
             <input
               aria-label="방 이름"
               maxLength={28}
-              value={room.name ?? roomLabel(room, areas)}
+              value={room.name ?? roomName(room, areas)}
               onChange={(e) => patch({ name: e.target.value })}
               placeholder="예) 학교 앞 A방"
             />
           </label>
+          {input.rent.choices.some(
+            (other) => other.id !== room.id && roomName(other, areas) === roomName(room, areas),
+          ) && <small>같은 이름의 방이 있어 비교표와 목록에서만 이름 뒤에 번호를 붙여요.</small>}
           {decisionTarget && (
             <p className="note">
               과거 체결 사례를 참고한 새 계약 가정이에요. 실제 입주 기간과 관리비, 미선발 시 연결할
@@ -306,7 +326,9 @@ export function RoomEditor({
                     }
                   >
                     {label}
-                    {other ? " · 기존 " + roomLabel(other, areas) + " 교체" : ""}
+                    {other
+                      ? " · 기존 " + roomLabel(other, areas, input.rent.choices) + " 교체"
+                      : ""}
                   </CheckField>
                 );
               })}
@@ -592,6 +614,15 @@ export function RoomEditor({
           </div>
         </div>
       </form>
+      {discard && (
+        <Confirmation
+          title="입력한 조건을 버릴까요?"
+          description="저장하지 않은 변경이 사라져요. 취소하면 계속 편집할 수 있어요."
+          action="변경 버리기"
+          onClose={() => setDiscard(false)}
+          onConfirm={close}
+        />
+      )}
     </Modal>
   );
 }

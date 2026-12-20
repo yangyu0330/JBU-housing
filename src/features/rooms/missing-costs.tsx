@@ -42,7 +42,16 @@ export function MissingRoomCosts({ input, rows, areas, change }: Props) {
     if (!needsBills && !needsFare) return [];
     const label = [needsBills && "관리비", needsFare && "왕복비"].filter(Boolean).join("·");
     const rent = row.lines.find((line) => line.item === "rent" && line.roomId === room.id)?.krw;
-    return [{ id: room.id, name: roomLabel(room, areas), needsBills, needsFare, label, rent }];
+    return [
+      {
+        id: room.id,
+        name: roomLabel(room, areas, input.rent.choices),
+        needsBills,
+        needsFare,
+        label,
+        rent,
+      },
+    ];
   });
   if (!drafts.length) return null;
   const draft = drafts.find((d) => d.id === active);

@@ -4,6 +4,7 @@ import { Button, Toggle } from "@/components/ui/button";
 import { Fold } from "@/components/ui/fields";
 import { place, placesRequest, type Place } from "@/lib/route-api";
 import { useLookup, type Providers } from "./use-lookup";
+import { useSession } from "../account";
 
 type Props = { origin?: Place; choose: (place?: Place) => void; providers: Providers };
 export function OriginPicker({ origin, choose, providers }: Props) {
@@ -12,6 +13,7 @@ export function OriginPicker({ origin, choose, providers }: Props) {
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
   const lookup = useLookup("places", place, providers);
+  const session = useSession();
   const { places, transit } = providers.enabled;
   const coords = place.safeParse({ label: "직접 지정한 위치", lat: Number(lat), lng: Number(lng) });
   const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
@@ -27,7 +29,11 @@ export function OriginPicker({ origin, choose, providers }: Props) {
   if (!places && !transit && !origin)
     return (
       <small>
-        외부 조회가 꺼져 있어요. 위치를 보내지 않고 편도 요금과 시간을 직접 비교할 수 있어요.
+        {session.enabled && !session.expires
+          ? "로그인 전에는 편도 요금과 시간을 직접 입력할 수 있어요."
+          : session.expires && providers.checked
+            ? "지금은 외부 조회가 꺼져 있어요. 편도 요금과 시간을 직접 입력할 수 있어요."
+            : "위치를 보내지 않고 편도 요금과 시간을 직접 입력할 수 있어요."}
       </small>
     );
   return (

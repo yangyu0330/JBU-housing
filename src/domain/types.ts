@@ -82,6 +82,16 @@ export type Trip = {
 export type RouteOverride = {
   when: { term: TermNo; weekday?: number } | { ym: string } | { date: string };
   use: "home" | Trip;
+  // Manually editing the exception detaches it from the between-class trip.
+  midday?: {
+    extraKrw: number;
+    fromSchool: number;
+    toSchool: number;
+    rest: number;
+    gapStart: number;
+    gapEnd: number;
+    fixed?: boolean;
+  };
 };
 export type RouteInput = Trip & {
   overrides?: RouteOverride[];

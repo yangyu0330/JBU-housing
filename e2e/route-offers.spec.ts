@@ -491,3 +491,46 @@ test("노선 매물 · 작은 화면에서 동네 이름을 한 줄로 읽고 44
   await click(d, "화정동 14곳 보기");
   await controls();
 });
+
+test("운영 점검 · 동네 검색 새로고침과 노선 복귀를 분리하고 홈 제목을 복원", async ({ page }) => {
+  await stub(page);
+  await page.route("**/api/route-offers", (r) => r.fulfill({ json: payload() }));
+  await page.goto("/rooms?line=85&stopMeters=1000&area=행신동");
+  const d = dialog(page);
+  await click(d, "조건 적용");
+  await fill(d, "노선 매물 월세 상한", "70");
+  await d.getByRole("button", { name: /행신동 투룸.*등하교 경로 보기/ }).click();
+  await field(d, "방을 찾을 동네").selectOption("삼송동");
+  await click(d, "하교");
+  await expect(page).toHaveTitle("삼송동 동네별로 찾기 · 집부대");
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
+    tab: "nearby",
+    area: "삼송동",
+    view: "route",
+    line: "033",
+    bound: "from",
+  });
+  await page.reload();
+  await expect(button(d, "동네별로 찾기")).toHaveAttribute("aria-pressed", "true");
+  await expect(field(d, "방을 찾을 동네")).toHaveValue("삼송동");
+  await expect(button(d, "하교")).toHaveAttribute("aria-pressed", "true");
+  await expect(d.locator(".bus-panel")).toContainText("033번");
+  await click(d, "매물 찾기");
+  await expect(page).toHaveURL(/view=links/);
+  await page.reload();
+  await expect(button(d, "매물 찾기")).toHaveAttribute("aria-pressed", "true");
+  await click(d, "노선 매물");
+  await expect(button(d, "85번")).toHaveAttribute("aria-pressed", "true");
+  await expect(button(d, "600m로 좁히기")).toBeVisible();
+  await click(d, "조건 적용");
+  await expect(field(d, "노선 매물 월세 상한")).toHaveValue("70");
+  await expect(field(d, "노선 주변 동네")).toHaveValue("행신동");
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
+    line: "85",
+    stopMeters: "1000",
+    area: "행신동",
+  });
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL("/");
+  await expect(page).toHaveTitle("집부대 · 중부대 주거비 비교");
+});

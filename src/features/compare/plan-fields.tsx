@@ -41,7 +41,8 @@ export function LegSelect({
     ["home", "본가 통학"],
   ];
   if (!fallback) options.push(["dorm", "수경재"]);
-  for (const room of input.rent.choices) options.push(["r:" + room.id, roomLabel(room, areas)]);
+  for (const room of input.rent.choices)
+    options.push(["r:" + room.id, roomLabel(room, areas, input.rent.choices)]);
   options.push(["r:", "자취방 추가 예정"]);
   if (inactive || leg.kind === "inactive") options.push(["inactive", "거주 계획 없음"]);
   return (
@@ -192,7 +193,10 @@ export function PassConfirmations({
     passReviews(input, p).map(({ key, id, actual, suggested, activeMonths, pending }) => {
       const gap = id.startsWith("gap/");
       const room = input.rent.choices.find((r) => r.id === (gap ? id.slice(4) : id));
-      const label = id === "home" ? "본가" : roomLabel(room, areas) + (gap ? " 계약 밖" : "");
+      const label =
+        id === "home"
+          ? "본가"
+          : roomLabel(room, areas, input.rent.choices) + (gap ? " 계약 밖" : "");
       const scenario = !pending
         ? ""
         : key

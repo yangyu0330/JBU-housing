@@ -18,7 +18,9 @@ export function WindowCheck({ tools: t }: { tools: Tools }) {
     answer == null ? "미확인" : answer ? "열 수 있음" : "없거나 열 수 없음";
   return (
     <div className="ai-surface substack">
-      <strong>{roomLabel(room, t.data?.areas ?? [])} · 열 수 있는 외부 창문</strong>
+      <strong>
+        {roomLabel(room, t.data?.areas ?? [], t.w.input.rent.choices)} · 열 수 있는 외부 창문
+      </strong>
       {source && <small>선택한 모집 조건에는 ‘{source}’으로 적혀 있어요.</small>}
       <small>
         사진이나 같은 게시글의 다른 방에서 판단하기 어려워요. 입주할 호실에서 직접 확인하세요.
@@ -102,7 +104,7 @@ export function FareCheck({ tools: t, evidence }: { tools: Tools; evidence?: Ans
   }
   return (
     <div className="ai-surface substack" ref={form}>
-      <strong>{roomLabel(room, t.data?.areas ?? [])} · 기본 왕복비</strong>
+      <strong>{roomLabel(room, t.data?.areas ?? [], t.w.input.rent.choices)} · 기본 왕복비</strong>
       <small>
         기존 {won(room.dailyKrw)} · 이미 정한 날짜와 요일별 예외는 유지해요. 편도나 택시 할증만
         입력하지 마세요.

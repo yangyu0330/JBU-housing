@@ -27,7 +27,7 @@ export function SharedCharges({
             .filter((m) => m.coverage !== "outside")
             .map((m) => ({
               roomId: r.id,
-              name: roomLabel(r, areas),
+              name: roomLabel(r, areas, rent.choices),
               ym: m.ym,
               krw: sum([m.rentKrw, m.billsKrw]),
             }));

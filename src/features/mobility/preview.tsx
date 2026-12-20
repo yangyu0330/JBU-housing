@@ -3,7 +3,7 @@ import { BusFront, ArrowDown, ArrowUp } from "lucide-react";
 import { Select } from "@/components/ui/fields";
 import { rules } from "@/config";
 import { attendance, terms, weekday, weekdays } from "@/domain/calendar";
-import { type Journey, journeyDay, type LegResult } from "@/domain/journey";
+import { classTiming, type Journey, journeyDay, type LegResult } from "@/domain/journey";
 import { type Direction, directions } from "@/domain/shuttle";
 import { matchingOverride } from "@/domain/travel";
 import { dateLabel, dayLabels, duration, won } from "@/lib/format";
@@ -66,7 +66,8 @@ function DirectionSummary({ direction, leg }: { direction: Direction; leg: LegRe
 export function usePreviewDates({ when, route, dates: scoped, overrides }: Target) {
   const schedule = useContext(ScheduleContext);
   const applicable = useContext(ApplicableDates);
-  return useMemo(() => {
+  const [selected, setSelected] = useState("");
+  const range = useMemo(() => {
     const base = { weekdays, add: [], remove: [] };
     let calendar;
     let example = !schedule;
@@ -86,20 +87,51 @@ export function usePreviewDates({ when, route, dates: scoped, overrides }: Targe
     );
     return { dates, example, schedule };
   }, [when, schedule, applicable, scoped, overrides, route.overrides]);
+  const active = range.dates.find((d) => d.date === selected) ?? range.dates[0];
+  return { ...range, active, setSelected };
+}
+type Range = ReturnType<typeof usePreviewDates>;
+export function EndTime({
+  journey,
+  range,
+  compact = false,
+}: {
+  journey: Journey;
+  range: Range;
+  compact?: boolean;
+}) {
+  if (!journey.fromSchool.shuttle || !range.active) return null;
+  const { date, term } = range.active;
+  const { classes, source, routeEnd, timetableEnd } = classTiming(
+    journey,
+    date,
+    term,
+    range.schedule,
+  );
+  return (
+    <small aria-live={compact ? undefined : "polite"}>
+      {dateLabel(date)} 수업 종료 <b>{clockTime(classes.lastClassMin) || "미정"}</b> · {source} 기준
+      {!compact && timetableEnd !== undefined && timetableEnd !== routeEnd && (
+        <span className="block">
+          시간표 {clockTime(timetableEnd) || "미정"} · 경로 입력 {clockTime(routeEnd) || "미정"}
+        </span>
+      )}
+    </small>
+  );
 }
 export function Preview({
   journey,
   target,
   range,
+  update,
 }: {
   journey: Journey;
   target: Target;
-  range: ReturnType<typeof usePreviewDates>;
+  range: Range;
+  update: (value: Journey) => void;
 }) {
-  const [selected, setSelected] = useState("");
   const { route } = target;
-  const { dates, example } = range;
-  const active = dates.find((d) => d.date === selected) ?? dates[0];
+  const { dates, example, active, setSelected } = range;
   if (!active)
     return <aside className="journey-preview">이 경로에 해당하는 등교일이 없어요.</aside>;
   const { date, term } = active;
@@ -125,6 +157,29 @@ export function Preview({
         ])}
         onValue={setSelected}
       />
+      <EndTime journey={journey} range={range} />
+      {journey.fromSchool.shuttle &&
+        (journey.preferRouteEnd ||
+          dates.some(({ date, term }) => {
+            const windows = range.schedule?.classWindows?.[term];
+            return windows?.[date] ?? windows?.[weekday(date)];
+          })) && (
+          <div className="substack">
+            <Select
+              label="하교 시각 기준"
+              value={journey.preferRouteEnd ? "route" : "schedule"}
+              options={[
+                ["schedule", "시간표 우선"],
+                ["route", "경로 종료 시각 우선"],
+              ]}
+              onValue={(v) => update({ ...journey, preferRouteEnd: v === "route" })}
+            />
+            <small>
+              이 경로의 모든 등교일에 적용해요. 경로 우선은 요일별 시각, 공통 시각, 시간표 순으로
+              사용해요. 원래 시간표는 바뀌지 않아요.
+            </small>
+          </div>
+        )}
       {journey.toSchool.shuttle && (
         <details className="fold">
           <summary>등교 셔틀 한 대를 놓치면?</summary>
@@ -132,9 +187,6 @@ export function Preview({
             key={date}
             value={assessBackup(journey, date, term, rules.shuttles ?? [], range.schedule)}
           />
-          {range.schedule?.classWindows?.[term]?.[weekday(date)] && (
-            <small>선택한 시간표의 수업 시각이 먼저 적용돼요.</small>
-          )}
         </details>
       )}
       {route.pass && (

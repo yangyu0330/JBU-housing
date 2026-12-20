@@ -21,6 +21,8 @@ test("이용 안내 · 브라우저 자료만 확인 후 삭제하고 외부 데
     tab.locator('a[href="/privacy"], a[href="https://yangyu.cloud/privacy"]'),
   ).toHaveCount(0);
   await expect(tab.locator("#contact")).toContainText("확정되기 전");
+  await expect(tab.locator("#device")).toContainText("선택한 정류장");
+  await expect(tab.locator("#device")).toContainText("예산은 공유 주소에서 제외");
   await expect(tab.locator("main")).toContainText("OpenAI");
   await tab.evaluate((names) => {
     for (const key of names) localStorage.setItem(key, "synthetic");

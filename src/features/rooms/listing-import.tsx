@@ -367,7 +367,7 @@ export function ListingImport({ choose, rooms, active, seed }: Props) {
           <h3 tabIndex={-1}>
             가져온 조건 확인{queue.length > 1 && " · " + (position + 1) + " / " + queue.length}
           </h3>
-          <ListingSource item={draft} />
+          <ListingSource item={draft} reviewing />
           {resolved?.conflict ? (
             <div className="substack">
               <p role="alert" className="warn">

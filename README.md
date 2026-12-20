@@ -94,7 +94,7 @@ npm exec -- playwright install webkit
 npm run check:release
 ```
 
-`npm run check:release`는 `check`를 실행한 뒤 모의 지도 SDK용 빌드와 키 없는 기본 빌드를 Chromium과 WebKit에서 검사합니다. 127.0.0.1의 3190번 포트에서 발표 리허설 등 화면 테스트를 실행하고 3191번에서 장소·경로 조회에 모의 응답을 연결합니다. 실행 전에 두 포트를 비워 두세요. [검수 범위와 결과](./docs/10_P0_P2_통합_검수.md)에 외부 서비스 확인이 필요한 항목을 구분했습니다.
+`npm run check:release`는 `check`를 실행한 뒤 모의 지도 SDK용 빌드와 키 없는 기본 빌드를 Chromium, Firefox, WebKit에서 검사합니다. 127.0.0.1의 3190번 포트에서 발표 리허설 등 화면 테스트를 실행합니다. 3191번에서는 브라우저마다 새 서버를 시작해 조회 한도를 분리하고 장소·경로·AI에 모의 응답을 연결합니다. 실행 전에 두 포트를 비워 두세요. [검수 범위와 결과](./docs/10_P0_P2_통합_검수.md)에 외부 서비스 확인이 필요한 항목을 구분했습니다.
 
 일부만 다시 확인하려면 `npm run build` 후 `npm run test:e2e`, `npm run test:e2e:webkit`, `npm run test:providers` 중 원하는 검사를 실행하세요. 통합 검수 직후에는 지도 키 없이 빌드한 앱을 `npm start`로 볼 수 있습니다. 실제 지도 키를 사용하려면 설정 후 다시 빌드하세요. 자료를 갱신할 때는 `npm run data:build`로 세 CSV를 검증하고 JSON을 재생성합니다.
 

@@ -6,14 +6,16 @@ import { capabilities, type Capabilities, type ErrorCode, errorCodes } from "@/l
 const unavailable: Capabilities = { places: false, transit: false };
 export function useCapabilities() {
   const { expires } = useSession();
-  const [enabled, setEnabled] = useState<Capabilities>(unavailable);
+  const [result, setResult] = useState<{ expires: number; enabled: Capabilities }>();
+  const current = result?.expires === expires ? result.enabled : undefined;
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/capabilities", { cache: "no-store", signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((value) => {
-        const result = capabilities.safeParse(value);
-        if (!controller.signal.aborted && result.success) setEnabled(result.data);
+        const checked = capabilities.safeParse(value);
+        if (!controller.signal.aborted && checked.success)
+          setResult({ expires, enabled: checked.data });
       })
       .catch(() => {
         /* Manual inputs are always available. */
@@ -21,8 +23,12 @@ export function useCapabilities() {
     return () => controller.abort();
   }, [expires]);
   return {
-    enabled,
-    disable: (name: keyof Capabilities) => setEnabled((current) => ({ ...current, [name]: false })),
+    enabled: current ?? unavailable,
+    checked: !!current,
+    disable: (name: keyof Capabilities) =>
+      setResult((last) =>
+        last?.expires === expires ? { ...last, enabled: { ...last.enabled, [name]: false } } : last,
+      ),
   };
 }
 export type Providers = ReturnType<typeof useCapabilities>;

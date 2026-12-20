@@ -4,7 +4,8 @@ import { Button, Toggle } from "@/components/ui/button";
 import { Select } from "@/components/ui/fields";
 import { districts as coverage, type District } from "@/lib/housing-market";
 import { housingLinks } from "@/lib/housing-links";
-import { busAreas, isBusArea, linesFor, type BusPick } from "@/lib/campus-buses";
+import { busAreas, isBusArea, linesFor } from "@/lib/campus-buses";
+import type { Neighborhood } from "@/lib/room-address";
 import { FacilitiesPanel } from "./facilities-panel";
 import { BusRoute, presetBus } from "../mobility/campus-route";
 import { MarketPanel, type MarketBudget } from "./market-panel";
@@ -18,15 +19,10 @@ const districts = ["대자동", "고양동", "관산동", "삼송동"];
 const map = "https://realty.daangn.com/map/경기도/고양시%20덕양구/";
 const campus = "https://vacancy.zaritalk.com/university/중부대학교고양캠퍼스-295";
 
-export type Neighborhood = {
-  area: District;
-  view: "route" | "market" | "facilities" | "links";
-  bus?: BusPick;
-};
 export type ListingSeed = Pick<Neighborhood, "area" | "bus">;
 
 export function Nearby({
-  number,
+  defaultName,
   choose,
   active,
   current,
@@ -34,7 +30,7 @@ export function Nearby({
   bring,
   budget,
 }: {
-  number: number;
+  defaultName: string;
   choose: (room: RentalChoice, blank: boolean) => void;
   active: boolean;
   current: Neighborhood;
@@ -63,7 +59,7 @@ export function Nearby({
   function compare() {
     if (invalid) return;
     const room = newRoom(uniqueId("room"));
-    room.name = "자취방 " + number;
+    room.name = defaultName;
     room.suggestedBus = bus;
     if (price) Object.assign(room, price);
     choose(room, !price);
@@ -99,7 +95,13 @@ export function Nearby({
       {active &&
         view === "route" &&
         (bus ? (
-          <BusRoute key={area} initial={bus} onChange={(bus) => change({ ...current, bus })} />
+          <BusRoute
+            key={area}
+            initial={bus}
+            onChange={(bus) => change({ ...current, bus })}
+            initialBound={current.bound}
+            onBoundChange={(bound) => change({ ...current, bound })}
+          />
         ) : (
           <p className="note">
             등록한 033·85번 대표 정류장이 없는 동네예요. 실제 출발지로 환승 경로를 확인하세요.

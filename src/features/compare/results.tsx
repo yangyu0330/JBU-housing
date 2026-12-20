@@ -107,7 +107,7 @@ function QuickConditions({
     if (!used.has(room.id)) continue;
     targets.push({
       id: room.id,
-      label: roomLabel(room, areas) + " · " + shortWon(room.rentKrw),
+      label: roomLabel(room, areas, input.rent.choices) + " · " + shortWon(room.rentKrw),
       route: room,
       ...routeScope(rows, room.id),
       apply: (journey) =>
@@ -452,7 +452,9 @@ export function Results({
                 <div key={id} className="omitted" data-plan={id}>
                   <span>
                     {label} ·{" "}
-                    {room && label !== roomLabel(room, areas) && roomLabel(room, areas) + " "}
+                    {room &&
+                      label !== roomLabel(room, areas, input.rent.choices) &&
+                      roomLabel(room, areas, input.rent.choices) + " "}
                     {loading && reason === "noData" ? "자료 확인 중" : omittedText[reason]}
                   </span>
                   <div className="flex flex-wrap">
@@ -511,6 +513,7 @@ export function Results({
                       roomLabel(
                         input.rent.choices.find((r) => r.id === b.roomId),
                         areas,
+                        input.rent.choices,
                       )}{" "}
                     {b.ym}
                   </span>

@@ -23,7 +23,7 @@
     "test:operations": "node scripts/test-operations.mjs",
     "test:replicas": "node scripts/test-operations.mjs --app",
     "test:e2e": "playwright test",
-    "test:providers": "playwright test --config=playwright.providers.config.ts",
+    "test:providers": "node scripts/test-providers.mjs",
     "data:check": "python scripts/prepare_data.py --check && python scripts/prepare_rent_index.py --check",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" tests e2e \"scripts/*.mjs\" \"*.config.{ts,mts,mjs}\"",
     "lint": "eslint .",

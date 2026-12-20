@@ -24,6 +24,7 @@ import {
   initialState,
   manualSource,
   newRoom,
+  nextRoomName,
   reducer,
   roomLabel,
   rowName,
@@ -41,6 +42,7 @@ import { usePlanning } from "@/features/planning/state";
 import { PublicNotices } from "@/features/planning/notices";
 import { defaultRouteView, type RouteView } from "@/lib/route-offers";
 import { useRouteView } from "../rooms/use-route-view";
+import { defaultNearby, type Neighborhood } from "@/lib/room-address";
 import { RoomBoard, type BoardTab } from "@/features/rooms/room-board";
 import { useRoomAlerts } from "@/features/rooms/use-room-alerts";
 import { DecisionLinks, type View } from "../decision/navigation";
@@ -117,7 +119,13 @@ function validateResult(w: Snapshot, data: RentalData | null) {
 }
 
 type Confirm = { title: string; description: string; action: string; run: () => void };
-export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
+export function HousingApp({
+  startNearBus,
+  startNearby,
+}: {
+  startNearBus?: RouteView;
+  startNearby?: Neighborhood;
+}) {
   const [decision, setDecision] = useState<View>({ term: 1 });
   const [quote, setQuote] = useState<Snapshot>();
   const [state, dispatch] = useReducer(reducer, initialState);
@@ -126,8 +134,11 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
   const [confirm, setConfirm] = useState<Confirm>();
   const [info, setInfo] = useState(false);
   const [notices, setNotices] = useState(false);
-  const [board, setBoard] = useState<BoardTab | false>(startNearBus ? "route" : false);
-  const { view: routeView, setView: setRouteView } = useRouteView(startNearBus, !!board);
+  const [board, setBoard] = useState<BoardTab | false>(
+    startNearby ? "nearby" : startNearBus ? "route" : false,
+  );
+  const [nearby, changeNearby] = useState(startNearby ?? defaultNearby);
+  const { view: routeView, setView: setRouteView } = useRouteView(startNearBus, board, nearby);
   const alerts = useRoomAlerts(!!board);
   const [assistant, assist] = useState<Page>();
   const [areaSeed, setSeed] = useState<Snapshot>();
@@ -173,9 +184,17 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
     lastStep.current = state.screen;
     if (focusPlan.current) return;
     if (from === "result" && state.screen === "dorm") {
-      const picker = document.querySelector<HTMLSelectElement>(
-        'main [data-dorm-term] select[aria-label$="미선발 시 대안"]',
+      const pickers = Array.from(
+        document.querySelectorAll<HTMLSelectElement>(
+          'main [data-dorm-term] select[aria-label$="미선발 시 대안"]',
+        ),
       );
+      const selected = state.scenario.split("-");
+      const missed = pickers.filter(
+        (p) => !selected.includes(p.closest<HTMLElement>("[data-dorm-term]")!.dataset.dormTerm!),
+      );
+      const missing = (p: HTMLSelectElement) => p.value === "unknown" || p.value === "r:";
+      const picker = missed.find(missing) ?? missed[0] ?? pickers.find(missing) ?? pickers[0];
       if (picker) {
         picker.focus({ preventScroll: true });
         picker.scrollIntoView({ block: "center", behavior: "instant" });
@@ -189,7 +208,7 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
     }
-  }, [state.screen]);
+  }, [state.screen, state.scenario]);
   useEffect(() => {
     if (!focusPlan.current || state.screen !== "result" || editor) return;
     const id = focusPlan.current;
@@ -280,7 +299,7 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
   function add() {
     setRoomProblem("");
     const room = newRoom(uniqueId("room"));
-    room.name = "자취방 " + ((w?.input.rent.choices.length ?? 0) + 1);
+    room.name = nextRoomName(w?.input.rent.choices ?? []);
     setEditor({ room, blank: true });
   }
   function pick(room: RentalChoice, blank = false, seed?: Snapshot) {
@@ -292,7 +311,7 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
       setSeed(seed);
       return setEditor({ room, blank });
     }
-    const name = roomLabel(existing, areas);
+    const name = roomLabel(existing, areas, w!.input.rent.choices);
     setConfirm({
       title: name + " 거래를 교체할까요?",
       description:
@@ -382,11 +401,11 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
     else if (state.screen === "areas") dispatch({ type: "back" });
     setEditor(undefined);
     setRoomProblem("");
-    if (!apply) setNotice(roomLabel(room, areas) + " 조건을 저장했어요.");
+    if (!apply) setNotice(roomLabel(room, areas, next.input.rent.choices) + " 조건을 저장했어요.");
   }
   function removeRoom(room: RentalChoice) {
     setConfirm({
-      title: roomLabel(room, areas) + " 조건을 지울까요?",
+      title: roomLabel(room, areas, w!.input.rent.choices) + " 조건을 지울까요?",
       description:
         "이 방에서 살기로 한 학기는 미정으로 바뀌어요. 연결한 공통 부담은 별도 비용으로 남아요.",
       action: "삭제",
@@ -648,7 +667,10 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
           )}
           {board && (
             <RoomBoard
-              initial={board}
+              tab={board}
+              setTab={setBoard}
+              nearby={nearby}
+              change={changeNearby}
               routeView={routeView}
               onRouteChange={setRouteView}
               alerts={alerts}
@@ -677,6 +699,7 @@ export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
             <Assistant
               key={String(!!w)}
               entry={assistant}
+              editRoom={openRoom}
               workspace={w}
               data={data}
               pair={state.pairs[state.scenario]}

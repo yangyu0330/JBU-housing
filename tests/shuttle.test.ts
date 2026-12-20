@@ -5,7 +5,7 @@ import { practiceExample } from "@/config/journey-example";
 import { attendance, weekday } from "@/domain/calendar";
 import { compare } from "@/domain/compare";
 import { type ClassDay, type ShuttleTrip, selectShuttle } from "@/domain/shuttle";
-import { emptyJourney, journeyDay, validateJourney } from "@/domain/journey";
+import { classTiming, emptyJourney, journeyDay, validateJourney } from "@/domain/journey";
 import { satisfies, timeRanking } from "@/domain/mobility";
 
 const date = "2027-03-02";
@@ -215,6 +215,34 @@ describe("P1 · 1년 비교", () => {
     });
     delete input.home!.journey;
     expect(home(input)).toMatchObject({ annualKrw: 22000 * 112, annualMin: 180 * 112 });
+  });
+  it("시간표 원본과 등교는 보존하고 하교에만 요일별 경로 우선 설정을 쓴다", () => {
+    const input = setup();
+    const j = input.home!.journey!;
+    const saved = { firstClassMin: 540, lastClassMin: 840 };
+    input.schedule = {
+      weekdays: [1],
+      add: [],
+      remove: [],
+      classWindows: {
+        1: { 1: saved, "2027-03-08": { ...saved, lastClassMin: 900 } },
+        2: { 1: saved },
+      },
+    };
+    j.byWeekday = { 1: { lastClassMin: 1140 } };
+    const timing = () => classTiming(j, "2027-03-08", 1, input.schedule);
+    expect(timing()).toMatchObject({ source: "시간표", classes: { lastClassMin: 900 } });
+    expect(home(input).annualKrw).toBe(0);
+    j.preferRouteEnd = true;
+    expect(timing()).toMatchObject({
+      source: "요일별 경로",
+      classes: { firstClassMin: 540, lastClassMin: 1140 },
+    });
+    expect(home(input)).toMatchObject({ annualKrw: 43200, mobility: { rides: 27, missed: 27 } });
+    expect(input.schedule.classWindows![1]!["2027-03-08"].lastClassMin).toBe(900);
+    delete j.byWeekday;
+    j.classes.lastClassMin = null;
+    expect(timing()).toMatchObject({ source: "시간표", classes: { lastClassMin: 900 } });
   });
   it("요일별 수업과 특정 날짜 경로 예외, 휴강·주말 보강을 실제 날짜에 적용한다", () => {
     const input = setup();

@@ -31,7 +31,7 @@ export function AreaRides({
       return [
         <div className="substack" key={key}>
           <strong>
-            {roomLabel(room, areas)} · {term}학기
+            {roomLabel(room, areas, input.rent.choices)} · {term}학기
           </strong>
           <span>
             {s.total ? "예비편 가능 " + s.backup + "/" + s.total + "일" : "셔틀 대상일 없음"}

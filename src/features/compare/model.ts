@@ -276,9 +276,16 @@ export function quoteNote(room: RentalChoice): string | null {
   );
 }
 
+export function nextRoomName(rooms: RentalChoice[]) {
+  const names = new Set(rooms.map((room) => room.name?.trim()));
+  let i = 1;
+  while (names.has("자취방 " + i)) i++;
+  return "자취방 " + i;
+}
+
 export function copyName(room: RentalChoice, rooms: RentalChoice[], areas: Area[]) {
-  const names = new Set(rooms.map((r) => roomLabel(r, areas)));
-  const base = roomLabel(room, areas);
+  const names = new Set(rooms.map((r) => roomName(r, areas)));
+  const base = roomName(room, areas);
   for (let i = 1; ; i++) {
     const suffix = " 복사본" + (i > 1 ? " " + i : "");
     const name = base.slice(0, 28 - suffix.length).trimEnd() + suffix;
@@ -286,7 +293,7 @@ export function copyName(room: RentalChoice, rooms: RentalChoice[], areas: Area[
   }
 }
 
-export function roomLabel(room: RentalChoice | undefined, areas: Area[]) {
+export function roomName(room: RentalChoice | undefined, areas: Area[]) {
   return (
     room?.name?.trim() ||
     (room?.areaCode === "campus_front"
@@ -297,11 +304,28 @@ export function roomLabel(room: RentalChoice | undefined, areas: Area[]) {
     "자취방"
   );
 }
+// Keep the user's editable name intact. Number matches in workspace order,
+// independent of price, ranking, filters or which two rooms are being compared.
+export function roomLabel(room: RentalChoice | undefined, areas: Area[], rooms: RentalChoice[]) {
+  const name = roomName(room, areas);
+  const names = rooms.map((r) => roomName(r, areas));
+  const matches = rooms.filter((_, i) => names[i] === name);
+  const index = matches.findIndex((r) => r.id === room?.id);
+  if (matches.length < 2 || index < 0) return name;
+  let n = 0;
+  for (let i = 0; i <= index; i++) {
+    do {
+      n++;
+    } while (names.includes(name + " · " + n + "번"));
+  }
+  return name + " · " + n + "번";
+}
 export function legLabel(leg: ResolvedLeg, input: ComparisonInput, areas: Area[]) {
   if (leg.kind === "rent")
     return roomLabel(
       input.rent.choices.find((r) => r.id === leg.roomId),
       areas,
+      input.rent.choices,
     );
   return { home: "통학", dorm: "수경재", unknown: "미정", inactive: "거주 없음" }[leg.kind];
 }

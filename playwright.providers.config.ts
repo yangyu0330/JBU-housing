@@ -12,11 +12,6 @@ export default defineConfig({
   expect: { timeout: 12000 },
   workers: 1,
   reporter: "list",
-  projects: [
-    { name: "chromium", use: { browserName: "chromium" } },
-    { name: "firefox", use: { browserName: "firefox" } },
-    { name: "webkit", use: { browserName: "webkit" } },
-  ],
   use: {
     baseURL,
     locale: "ko-KR",

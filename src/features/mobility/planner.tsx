@@ -7,7 +7,7 @@ import { practiceExample } from "@/config/journey-example";
 import { campusPoint } from "@/config/shuttles";
 import { directions } from "@/domain/shuttle";
 import { rules } from "@/config";
-import { emptyJourney, type Journey, validateJourney, journeyDay } from "@/domain/journey";
+import { classOn, emptyJourney, type Journey, validateJourney, journeyDay } from "@/domain/journey";
 import { duration, won } from "@/lib/format";
 import type { Target } from "./route-button";
 import { useCapabilities, type Providers } from "./use-lookup";
@@ -16,7 +16,7 @@ import { OriginPicker } from "./origin";
 import { withoutEstimate } from "./segment-editor";
 import { ClassEditor } from "./class-times";
 import { LegEditor, legLabels } from "./shuttle-editor";
-import { Preview, usePreviewDates } from "./preview";
+import { EndTime, Preview, usePreviewDates } from "./preview";
 
 type Props = { targets: Target[]; close: () => void };
 
@@ -64,6 +64,13 @@ function Settings({
         }
       }
       for (const { date, term } of range.dates) {
+        if (journey.fromSchool.shuttle && journey.preferRouteEnd) {
+          const { firstClassMin, lastClassMin } = classOn(journey, date, term, range.schedule);
+          if (firstClassMin !== null && lastClassMin !== null && firstClassMin > lastClassMin)
+            throw new Error(
+              date + "의 경로 종료 시각이 첫 수업보다 빨라요. 하교 시각 기준을 확인해 주세요.",
+            );
+        }
         const hasPass = route.pass?.months.includes(date.slice(0, 7));
         const trip = journeyDay(journey, date, term, rules.shuttles, hasPass, range.schedule);
         if (trip.durationMin !== null && trip.durationMin > 1440)
@@ -192,9 +199,10 @@ function Settings({
             </Button>
           )}
         </div>
-        <Preview journey={journey} target={target} range={range} />
+        <Preview journey={journey} target={target} range={range} update={update} />
       </div>
       <div className="planner-actions substack">
+        <EndTime journey={journey} range={range} compact />
         {error && (
           <p role="alert" className="error">
             {error}

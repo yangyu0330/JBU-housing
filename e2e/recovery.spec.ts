@@ -263,3 +263,69 @@ test("겹쳐 열린 확인창에서 곧바로 Escape를 눌러도 기존 방과 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("운영 점검 · 모의 SDK에서 같은 위치의 기준점도 필터 변경과 회전 후 각각 누를 수 있다", async ({
+  page,
+}) => {
+  test.skip(process.env.NEXT_PUBLIC_KAKAO_MAP_JS_KEY !== "local-map-test", "지도 모의 빌드 전용");
+  await page.route(sdk, (r) =>
+    r.fulfill({
+      contentType: "application/javascript",
+      body: `
+    window.kakao={maps:{
+      load(ready){ready()},
+      Map:class {constructor(node){this.node=node;node.style.position="relative"} relayout(){} setBounds(){}},
+      LatLng:class {}, LatLngBounds:class {extend(){}},
+      CustomOverlay:class {
+        constructor({map,content}){
+          this.el=content;
+          Object.assign(content.style,{position:"absolute",left:"50%",top:"50%"});
+          map.node.appendChild(content);
+        }
+        setMap(map){if(!map)this.el.remove()}
+      }
+    }}`,
+    }),
+  );
+  await page.goto("/");
+  await expect(page.locator(".stats")).toContainText("1,721건");
+  await click(page, "AI로 자취방 고르기");
+  const d = dialog(page),
+    map = d.locator(".ai-map");
+  await click(d, "카카오 지도");
+  const labels = map.locator(".map-marker");
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [320, 680],
+  ]) {
+    await page.setViewportSize({ width, height });
+    if (width === 320) await click(d, "500 / 50 예시");
+    await expect(labels).toHaveCount(3);
+    await expect
+      .poll(() =>
+        labels.evaluateAll((nodes) => {
+          const rects = nodes.map((n) => n.getBoundingClientRect());
+          return rects.every(
+            (a, i) =>
+              a.height >= 44 &&
+              rects.every(
+                (b, j) =>
+                  i === j ||
+                  a.right <= b.left ||
+                  a.left >= b.right ||
+                  a.bottom <= b.top ||
+                  a.top >= b.bottom,
+              ),
+          );
+        }),
+      )
+      .toBe(true);
+    for (const name of ["삼송", "원흥", "백석"]) {
+      const marker = labels.filter({ hasText: name });
+      await marker.click();
+      await expect(map.locator("strong").filter({ hasText: name + "역" })).toBeVisible();
+    }
+    await checkWidth(page);
+  }
+});

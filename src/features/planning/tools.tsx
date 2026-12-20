@@ -92,7 +92,7 @@ export function PlanningTools({
               label="분담·대출을 계산할 방"
               value={selected.id}
               onValue={pick}
-              options={rooms.map((r) => [r.id, roomLabel(r, areas)] as const)}
+              options={rooms.map((r) => [r.id, roomLabel(r, areas, input.rent.choices)] as const)}
             />
             <div className="actions wrap-row">
               <Button onClick={() => openRoom(selected, true, true)}>복사해서 비교</Button>

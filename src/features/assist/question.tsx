@@ -169,8 +169,11 @@ export function CompareVisit({
   const [costs, set] = useState<VisitCosts>(init);
   const [reset, resetEditor] = useState(0);
   const form = useRef<HTMLDivElement>(null);
-  const { plan, issue } = useMemo(() => evaluate(t, costs), [t, costs]);
   const canEdit = target && editableVisit(w, target.room);
+  const { plan, issue } = useMemo<Evaluation>(
+    () => (canEdit ? evaluate(t, costs) : {}),
+    [t, costs, canEdit],
+  );
   const first: Focus | undefined = costs.base === null ? "bills" : (plan?.question ?? undefined);
   if (page === "visit")
     return (
@@ -243,7 +246,10 @@ export function CompareVisit({
       )}
       {canEdit ? (
         <div className="ai-surface substack" ref={form}>
-          <strong>{roomLabel(target.room, t.data?.areas ?? [])} · 비교할 두 가지 답</strong>
+          <strong>
+            {roomLabel(target.room, t.data?.areas ?? [], t.w.input.rent.choices)} · 비교할 두 가지
+            답
+          </strong>
           <p>
             인터넷은 추가 요금이 없을 때와 매달 별도일 때, 책상은 사지 않을 때와 한 번 살 때를
             비교해요.
@@ -303,9 +309,15 @@ export function CompareVisit({
           )}
         </div>
       ) : (
-        <p className="warn">
-          계약기간, 분담, 대출 또는 별도 비용이 복잡해요. 방 수정에서 상세 금액을 확인하세요.
-        </p>
+        <div className="warn substack">
+          <p>
+            이 방은 계약기간, 분담, 대출 또는 별도 비용 때문에 간편 비교가 어려워요. 계약 수정에서
+            상세 금액을 확인해 주세요.
+          </p>
+          <Button variant="outline" onClick={() => t.editRoom(target.room)}>
+            {roomLabel(target.room, t.data?.areas ?? [], w.input.rent.choices)} 계약 수정
+          </Button>
+        </div>
       )}
       <div className="actions">
         <Button variant="outline" onClick={() => t.go("week")}>

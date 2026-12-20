@@ -113,11 +113,15 @@ function BusStatus({ query }: { query: string }) {
 }
 export function BusRoute({
   initial,
+  initialBound = "to",
+  onBoundChange,
   point,
   onApply,
   onChange,
 }: {
   initial: BusPick;
+  initialBound?: Bound;
+  onBoundChange?: (bound: Bound) => void;
   point?: Coordinates;
   onApply?: (p: BusPick) => void;
   onChange?: (p: BusPick) => void;
@@ -127,7 +131,11 @@ export function BusRoute({
     setPick(next);
     onChange?.(next);
   }
-  const [bound, go] = useState<Bound>("to");
+  const [bound, setBound] = useState<Bound>(initialBound);
+  function go(next: Bound) {
+    setBound(next);
+    onBoundChange?.(next);
+  }
   const { area, line } = pick;
   const lines = linesFor(area);
   const info = busInfo[line];

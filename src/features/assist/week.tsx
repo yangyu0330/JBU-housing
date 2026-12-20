@@ -15,7 +15,15 @@ import {
 import { plusDays } from "@/domain/calendar";
 import { roomLabel, selectedInput } from "../compare/model";
 import { RoomSwitch, type Tools, type Candidate } from "./shared";
-import { comparisonFor, noPreference, shiftDates, shiftQuote, middayQuote } from "./state";
+import {
+  comparisonFor,
+  noPreference,
+  shiftDates,
+  shiftQuote,
+  middayQuote,
+  savedMidday,
+  changeMidday,
+} from "./state";
 import { knownWalk, knownCommute } from "./areas";
 import { WeekEditor } from "./week-editor";
 import { WeekStrip } from "./week-strip";
@@ -70,8 +78,8 @@ function NightCosts({
     >
       <div className="substack" ref={form}>
         <small>
-          {roomLabel(room, t.data?.areas ?? [])} · 선택한 주부터 학기 말까지, 근로와 등교가 겹치는
-          날만 보여요. 기존 경로 예외와 보강일은 빼요.
+          {roomLabel(room, t.data?.areas ?? [], t.w.input.rent.choices)} · 선택한 주부터 학기
+          말까지, 근로와 등교가 겹치는 날만 보여요. 기존 경로 예외와 보강일은 빼요.
         </small>
         <div className="ai-two">
           <Numeric label="그날 총 왕복비" value={price} onValue={cost} required />
@@ -188,10 +196,28 @@ function RestStrip({
     </div>
   );
 }
+function withBreakSettings(w: Tools["w"], id: string, walk: Walk, rest: number) {
+  const prefs = w.study?.preferences ?? noPreference;
+  return {
+    ...w,
+    study: {
+      ...w.study,
+      walks: { ...w.study?.walks, [id]: walk },
+      preferences: {
+        ...prefs,
+        restMinutes: rest,
+        restPriority:
+          prefs.restPriority === "required" ? ("required" as const) : ("preferred" as const),
+      },
+    },
+  };
+}
+
 function Midday({
   t,
   target,
   date,
+  applied,
   walk,
   rest,
   validateWalk,
@@ -199,60 +225,142 @@ function Midday({
   t: Tools;
   target: Candidate;
   date: string;
+  applied: boolean;
   walk: Walk;
-  rest: number;
+  rest: number | null;
   validateWalk: () => boolean;
 }) {
   const { room } = target;
-  const [extra, set] = useState<number | null>(room.walking ? 0 : null);
+  const saved = savedMidday(room, date);
+  const [extra, set] = useState<number | null>(saved?.extraKrw ?? (room.walking ? 0 : null));
   const form = useRef<HTMLDivElement>(null);
-  if (room.pass || room.journey || room.gapTrip || room.dailyKrw === null || room.dailyMin === null)
+  if (
+    !saved &&
+    (room.pass || room.journey || room.gapTrip || room.dailyKrw === null || room.dailyMin === null)
+  )
     return null;
   let next: typeof t.w | undefined,
     problem = "";
-  if (extra !== null)
+  if (rest === null || walk.toSchool === null || walk.fromSchool === null)
+    problem = "공강 이동시간과 희망 휴식을 확인해 주세요.";
+  else if (extra !== null)
     try {
-      next = middayQuote(t.w, room.id, t.term, date, walk, rest, extra);
+      const base = saved ? changeMidday(t.w, room.id, date, "remove") : t.w;
+      next = middayQuote(base, room.id, t.term, date, walk, rest, extra);
     } catch (e) {
       problem = e instanceof Error ? e.message : "이동 조건을 확인해 주세요.";
     }
-  const minutes = walk.fromSchool! + walk.toSchool!;
+  const proposed =
+    next &&
+    savedMidday(
+      next.input.rent.choices.find((r) => r.id === room.id)!,
+      date,
+    );
+  const changed =
+    saved &&
+    (saved.dailyKrw !== proposed?.dailyKrw ||
+      saved.dailyMin !== proposed?.dailyMin ||
+      saved.gapStart !== proposed?.gapStart ||
+      saved.gapEnd !== proposed?.gapEnd ||
+      saved.rest !== rest ||
+      saved.fromSchool !== walk.fromSchool ||
+      saved.toSchool !== walk.toSchool ||
+      saved.extraKrw !== extra);
   return (
-    <Fold title="이날 공강 왕복 한 번 추가">
-      <div ref={form} className="substack">
-        <Numeric
-          label="공강 왕복 추가 비용"
-          required
-          value={extra}
-          onValue={set}
-          max={1000000000}
-        />
-        <small>
-          이날만 {duration(room.dailyMin)} → {duration(room.dailyMin + minutes)}
-          {extra !== null && " · " + won(room.dailyKrw) + " → " + won(room.dailyKrw + extra)}.
-          기존의 하루 왕복에 더해요.
-        </small>
-        {problem && (
-          <p role="alert" className="warn">
-            {problem}
-          </p>
-        )}
-        <Button
-          size="sm"
-          disabled={!next}
-          onClick={() => {
-            if (next && validate(form.current) && validateWalk())
-              t.commit(
-                next,
-                dateLabel(date) +
-                  " 공강 왕복을 한 번 더했어요. 방 수정의 날짜별 예외에서 바꿀 수 있어요.",
-              );
-          }}
-        >
-          {dateLabel(date)} 왕복 추가
-        </Button>
-      </div>
-    </Fold>
+    <>
+      {saved && (
+        <div className={changed && !saved.fixed ? "warn substack" : "note substack"}>
+          <strong>
+            {applied ? "공강 왕복 포함" : "저장된 공강 왕복 · 현재 합계에서 제외"} ·{" "}
+            {won(saved.dailyKrw)} · {duration(saved.dailyMin)}
+            {saved.fixed && " (고정)"}
+          </strong>
+          <small>
+            저장한 추가분 {won(saved.extraKrw)} · {duration(saved.fromSchool + saved.toSchool)} ·
+            공강 {clock(saved.gapStart)}~{clock(saved.gapEnd)}
+          </small>
+          {changed && (
+            <small>
+              {problem || "기본 요금이나 공강 조건이 달라졌어요."} 다시 계산하거나 삭제하기 전까지
+              기존 하루 총액을 유지해요.
+            </small>
+          )}
+        </div>
+      )}
+      <Fold
+        title={saved ? "공강 왕복 수정" : "이날 공강 왕복 한 번 추가"}
+        open={!!changed && !saved?.fixed}
+      >
+        <div ref={form} className="substack">
+          <Numeric
+            label="공강 왕복 추가 비용"
+            required
+            value={extra}
+            onValue={set}
+            max={1000000000}
+            clearOnError
+          />
+          {proposed && (
+            <small>
+              기본 왕복 {won(room.dailyKrw)} · {duration(room.dailyMin)} → 이날만{" "}
+              {won(proposed.dailyKrw)} · {duration(proposed.dailyMin)}. 공강 이동시간과 희망 휴식도
+              함께 저장해요.
+            </small>
+          )}
+          {problem && !saved && (
+            <p role="alert" className="warn">
+              {problem}
+            </p>
+          )}
+          <Button
+            size="sm"
+            disabled={!next}
+            onClick={() => {
+              if (next && rest !== null && validate(form.current) && validateWalk())
+                t.commit(
+                  withBreakSettings(next, room.id, walk, rest),
+                  dateLabel(date) +
+                    (saved
+                      ? " 공강 왕복을 다시 계산했어요."
+                      : " 공강 왕복을 한 번 더했어요. 해당 날짜에서 수정할 수 있어요."),
+                );
+            }}
+          >
+            {dateLabel(date)} {saved ? "왕복 다시 계산" : "왕복 추가"}
+          </Button>
+          {saved && (
+            <>
+              {!saved.fixed && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    t.commit(
+                      changeMidday(t.w, room.id, date, "keep"),
+                      dateLabel(date) + " 기존 하루 총액을 유지해요.",
+                    )
+                  }
+                >
+                  기존 하루 총액 유지
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  t.commit(
+                    changeMidday(t.w, room.id, date, "remove"),
+                    dateLabel(date) + " 공강 왕복만 삭제했어요.",
+                  )
+                }
+              >
+                공강 왕복 삭제
+              </Button>
+            </>
+          )}
+        </div>
+      </Fold>
+    </>
   );
 }
 export function StudentWeek({ tools: t }: { tools: Tools }) {
@@ -339,7 +447,7 @@ export function StudentWeek({ tools: t }: { tools: Tools }) {
                 );
                 return (
                   <div className="ai-stat" key={r.planId}>
-                    <small>{roomLabel(r.room, data?.areas ?? [])}</small>
+                    <small>{roomLabel(r.room, data?.areas ?? [], t.w.input.rent.choices)}</small>
                     <strong>{duration(s.minutes)}</strong>
                     <small>
                       등교 {s.count}일 · {won(s.cost)}
@@ -397,19 +505,7 @@ export function StudentWeek({ tools: t }: { tools: Tools }) {
                 onClick={() => {
                   if (!validate(form.current)) return;
                   t.commit(
-                    {
-                      ...w,
-                      study: {
-                        ...w.study,
-                        walks: { ...w.study?.walks, [target.room.id]: walk },
-                        preferences: {
-                          ...prefs,
-                          restMinutes: rest,
-                          restPriority:
-                            prefs.restPriority === "required" ? "required" : "preferred",
-                        },
-                      },
-                    },
+                    withBreakSettings(w, target.room.id, walk, rest!),
                     "공강 이동시간과 희망 휴식을 저장했어요.",
                   );
                 }}
@@ -504,17 +600,19 @@ export function StudentWeek({ tools: t }: { tools: Tools }) {
                           <RestStrip key={g.end} gap={g} walk={walk} rest={rest} />
                         ))}
                       {target &&
-                        detailed(d) &&
-                        !journey?.custom &&
-                        rest !== null &&
-                        d.gaps?.some((g) => {
-                          const h = homeBreak(g, walk, rest, 10);
-                          return h?.feasible && h.available > 0;
-                        }) && (
+                        (savedMidday(target.room, d.date) ||
+                          (detailed(d) &&
+                            !journey?.custom &&
+                            rest !== null &&
+                            d.gaps?.some((g) => {
+                              const h = homeBreak(g, walk, rest, 10);
+                              return h?.feasible && h.available > 0;
+                            }))) && (
                           <Midday
                             t={t}
                             target={target}
                             date={d.date}
+                            applied={!!detailed(d) && !!journey?.custom}
                             walk={walk}
                             rest={rest}
                             validateWalk={() => validate(form.current)}

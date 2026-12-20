@@ -247,7 +247,9 @@ function Verification({
       )}
       {room && usable && patch && (
         <div className="ai-review">
-          <strong>{roomLabel(room, t.data?.areas ?? [])} · 아직 반영 전</strong>
+          <strong>
+            {roomLabel(room, t.data?.areas ?? [], t.w.input.rent.choices)} · 아직 반영 전
+          </strong>
           <p>{changeText(costs, pending, focus)}</p>
           <p>
             관리비 합계 {won(bills)}

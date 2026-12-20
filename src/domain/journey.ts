@@ -48,6 +48,7 @@ export type Journey = Record<Direction, JourneyLeg> & {
   origin?: Point & { label: string };
   classes: ClassTimes;
   byWeekday?: Record<number, Partial<ClassTimes>>;
+  preferRouteEnd?: boolean;
 };
 type Amounts = { fareKrw: number | null; durationMin: number | null };
 export type LegResult = Amounts &
@@ -233,18 +234,22 @@ function legResult(
     durationMin: sum([beforeMin, ride.waitMin, ride.rideMin, afterMin]),
   };
 }
-export function classOn(journey: Journey, date: string, term: TermNo, schedule?: Schedule) {
+export function classTiming(journey: Journey, date: string, term: TermNo, schedule?: Schedule) {
   const dow = weekday(date);
   const base = { ...journey.classes, ...journey.byWeekday?.[dow] };
   const windows = schedule?.classWindows?.[term];
   const window = windows?.[date] ?? windows?.[dow];
-  if (!window) return base;
+  const routeEnd = base.lastClassMin;
+  const routeSource = journey.byWeekday?.[dow]?.lastClassMin != null ? "요일별 경로" : "공통 경로";
+  if (!window) return { classes: base, source: routeSource, routeEnd, timetableEnd: undefined };
   const earlier =
     window.includeBase &&
     base.firstClassMin !== null &&
     window.firstClassMin !== null &&
     base.firstClassMin <= window.firstClassMin;
-  return {
+  const timetableEnd = window.lastClassMin;
+  const useRoute = journey.preferRouteEnd && routeEnd !== null;
+  const classes = {
     ...base,
     firstClassMin:
       window.includeBase && base.firstClassMin === null
@@ -252,14 +257,21 @@ export function classOn(journey: Journey, date: string, term: TermNo, schedule?:
         : earlier
           ? base.firstClassMin
           : window.firstClassMin,
-    lastClassMin: window.includeBase
-      ? base.lastClassMin === null || window.lastClassMin === null
-        ? null
-        : Math.max(base.lastClassMin, window.lastClassMin)
-      : window.lastClassMin,
+    lastClassMin: useRoute
+      ? routeEnd
+      : window.includeBase
+        ? routeEnd === null || timetableEnd === null
+          ? null
+          : Math.max(routeEnd, timetableEnd)
+        : timetableEnd,
     walkToClassMin:
       earlier || window.walkToClassMin === undefined ? base.walkToClassMin : window.walkToClassMin,
   };
+  const source = useRoute ? routeSource : window.includeBase ? "시간표와 경로 종합" : "시간표";
+  return { classes, source, routeEnd, timetableEnd };
+}
+export function classOn(journey: Journey, date: string, term: TermNo, schedule?: Schedule) {
+  return classTiming(journey, date, term, schedule).classes;
 }
 export function journeyDay(
   journey: Journey,

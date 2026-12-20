@@ -365,7 +365,37 @@
   height: 350px;
   width: 100%;
 }
+.map-anchor {
+  position: relative;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.map-anchor::before,
+.map-anchor::after {
+  content: "";
+  position: absolute;
+  background: #006e65;
+  box-shadow: 0 0 0 1px white;
+}
+.map-anchor::before {
+  width: var(--length, 0);
+  height: 2px;
+  top: -1px;
+  transform-origin: left center;
+  transform: rotate(var(--angle, 0rad));
+}
+.map-anchor::after {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
 .map-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  z-index: 1;
   color: white;
   background: #006e65;
   padding: 7px 11px;

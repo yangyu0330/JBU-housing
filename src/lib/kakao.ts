@@ -7,6 +7,10 @@ type MapView = {
 };
 type Maps = {
   load: (ready: () => void) => void;
+  event?: {
+    addListener: (map: MapView, name: "bounds_changed", fn: () => void) => void;
+    removeListener: (map: MapView, name: "bounds_changed", fn: () => void) => void;
+  };
   LatLng: new (lat: number, lng: number) => Position;
   LatLngBounds: new () => Bounds;
   Map: new (element: HTMLElement, options: { center: Position; level: number }) => MapView;

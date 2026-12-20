@@ -173,8 +173,9 @@ export function FallbackPanel({
             <div className="decision-quotes">{variants()}</div>
             {room && (
               <p className="note">
-                {roomLabel(room, areas)} · {room.spans.map((s) => s.start + "~" + s.end).join(", ")}
-                . 다음 학기에 이사해도 계약 기간 전체의 부담이 남아요.
+                {roomLabel(room, areas, input.rent.choices)} ·{" "}
+                {room.spans.map((s) => s.start + "~" + s.end).join(", ")}. 다음 학기에 이사해도 계약
+                기간 전체의 부담이 남아요.
               </p>
             )}
             <small>

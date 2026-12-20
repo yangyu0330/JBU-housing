@@ -157,7 +157,9 @@ function FirstStep({
               <div className="note">
                 {w.input.rent.choices.length === 1 ? (
                   <>
-                    <strong>{roomLabel(w.input.rent.choices[0], areas)}</strong>
+                    <strong>
+                      {roomLabel(w.input.rent.choices[0], areas, w.input.rent.choices)}
+                    </strong>
                     {" · 월세 "}
                     {shortWon(w.input.rent.choices[0].rentKrw)}
                   </>
@@ -419,7 +421,7 @@ function RoomsStep({
           {rent.choices.map((room) => (
             <div key={room.id} className="inset substack">
               <div className="row wrap-row">
-                <strong>{roomLabel(room, areas)}</strong>
+                <strong>{roomLabel(room, areas, w.input.rent.choices)}</strong>
                 <small>
                   {room.post
                     ? "학교 게시글 참고"
@@ -465,7 +467,9 @@ function RoomsStep({
                       value={leg.roomId}
                       options={[
                         ["", "선택해 주세요"],
-                        ...rent.choices.map((r) => [r.id, roomLabel(r, areas)] as const),
+                        ...rent.choices.map(
+                          (r) => [r.id, roomLabel(r, areas, w.input.rent.choices)] as const,
+                        ),
                       ]}
                       onValue={(id) =>
                         change((d) => {
@@ -563,7 +567,7 @@ export function Builder(props: Props) {
         {roomFirst && w.modes.includes("rent") && (
           <small>
             {w.input.rent.choices.length === 1
-              ? roomLabel(w.input.rent.choices[0], areas) +
+              ? roomLabel(w.input.rent.choices[0], areas, w.input.rent.choices) +
                 " · 월세 " +
                 shortWon(w.input.rent.choices[0].rentKrw)
               : "저장한 방 " + w.input.rent.choices.length + "개"}

@@ -14,6 +14,7 @@ import type {
 import { dateLabel, duration, month, shortWon, won } from "@/lib/format";
 import { type Change, legLabel, quoteNote, roomLabel } from "./model";
 import { lineLabel } from "./results-format";
+import { MiddayNotice } from "./route-fields";
 import { RouteButton, routeScope } from "@/features/mobility/route-button";
 import { FundingSummary } from "@/features/planning/funding-fields";
 import { NoticeSource } from "@/features/planning/notices";
@@ -66,6 +67,7 @@ export function RowDetails({
             : roomLabel(
                 rooms.find((r) => r.id === id),
                 areas,
+                input.rent.choices,
               );
   function title(line: Line) {
     if (line.item.startsWith("pass/")) return label(line.item.slice(5)) + " 정기권";
@@ -188,7 +190,7 @@ export function RowDetails({
       )}
       {rooms.map((room) => {
         const ledger = ledgers[room.id],
-          name = roomLabel(room, areas);
+          name = roomLabel(room, areas, input.rent.choices);
         const { source } = room;
         const sample = filtered?.deals.filter((d) => d.areaCode === room.areaCode) ?? [];
         const deal =
@@ -223,6 +225,21 @@ export function RowDetails({
             {room.notice && <NoticeSource room={room} />}
             {room.post && <PostSource room={room} />}
             {room.imported && <ListingSource item={room.imported} />}
+            {room.imported && ledger && (
+              <div className="substack">
+                <strong>
+                  비교에 반영한 조건 ·{" "}
+                  {ledger.allCharges.every((m) => m.coverage === "full")
+                    ? ledger.allCharges.length + "개월"
+                    : "청구월 " + ledger.allCharges.length + "개"}
+                </strong>
+                <small>{room.spans.map((s) => s.start + " ~ " + s.end).join(", ")}</small>
+                <small>
+                  이번 학년도 부담 합계 · 월세 {shortWon(sum(ledger.months.map((m) => m.rentKrw)))}{" "}
+                  · 관리비·공과금 {shortWon(sum(ledger.months.map((m) => m.billsKrw)))}
+                </small>
+              </div>
+            )}
             <PublicSource room={room} />
             {!room.notice &&
               !room.post &&
@@ -285,6 +302,7 @@ export function RowDetails({
                 />
               </div>
             )}
+            <MiddayNotice route={room} />
             <RouteButton
               targets={[
                 {

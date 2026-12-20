@@ -101,7 +101,7 @@ export function recommendAreas(w: Snapshot, data: RentalData, filter: Filter, pr
           (pref.restPriority !== "required" || rest === true) &&
           (pref.doorPriority !== "required" || commute === true);
         return {
-          name: roomLabel(r, data.areas),
+          name: roomLabel(r, data.areas, w.input.rent.choices),
           best,
           window,
           commute,

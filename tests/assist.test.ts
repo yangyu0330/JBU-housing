@@ -40,6 +40,8 @@ import {
   shiftDates,
   shiftQuote,
   middayQuote,
+  changeMidday,
+  savedMidday,
   noPreference,
 } from "@/features/assist/state";
 import { campusDistance } from "@/features/assist/area-overview";
@@ -236,6 +238,26 @@ describe("주간 일정과 연간 비용을 연결", () => {
     expect(() => choose(update)).toThrow();
     expect(() => choose(base, "far")).toThrow();
     expect(() => choose(base, "near", "2027-05-05")).toThrow();
+  });
+  it("공강 왕복을 변경할 때 직접 지정한 예외는 건드리지 않는다", () => {
+    const date = "2027-03-10",
+      manual = "2027-03-11";
+    const w = structuredClone(base),
+      room = w.input.rent.choices[0];
+    room.overrides = [{ when: { date: manual }, use: { dailyKrw: 5500, dailyMin: 70 } }];
+    const walk = knownWalk(room, w);
+    const added = middayQuote(w, room.id, 1, date, walk, 30, 3300);
+    const current = added.input.rent.choices[0];
+    expect(savedMidday(current, date)).toMatchObject({ extraKrw: 3300 });
+    expect(savedMidday(current, manual)).toBeUndefined();
+    expect(() => changeMidday(added, room.id, manual, "remove")).toThrow();
+    const kept = changeMidday(added, room.id, date, "keep");
+    expect(savedMidday(kept.input.rent.choices[0], date)?.fixed).toBe(true);
+    expect(savedMidday(current, date)?.fixed).toBeUndefined();
+    const removed = changeMidday(kept, room.id, date, "remove");
+    expect(removed.input.rent.choices[0].overrides).toEqual(room.overrides);
+    removed.input.schedule.remove.push(date);
+    expect(() => middayQuote(removed, room.id, 1, date, walk, 30, 3300)).toThrow();
   });
   it("휴강·보강일과 기존 예외는 신규 근로일 선택에서 제외한다", () => {
     expect(nights.slice(0, 9).at(-1)).toBe("2027-05-06");
@@ -508,7 +530,7 @@ describe("확인 항목별 비용 비교", () => {
     expect(knownWalk(w.input.rent.choices[1], w).fromSchool).toBeNull();
     deleteRoom(w, "far");
     expect(w.study?.visits?.far).toBeUndefined();
-    expect(roomLabel(near, data.areas)).toContain("학교 앞");
+    expect(roomLabel(near, data.areas, base.input.rent.choices)).toContain("학교 앞");
   });
   it("보이는 사물과 명시된 청구 근거를 구별한다", () => {
     const spoken: AnswerFields = {

@@ -629,3 +629,61 @@ test("새 탭 모두 320px와 큰 화면에서 접근성과 폭 확인", async (
   await page.setViewportSize({ width: 1366, height: 850 });
   await audit();
 });
+
+test("운영 점검 · 공공임대 초안은 바깥 클릭과 Esc에서 확인 후에만 폐기", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 840 });
+  const d = await open(page);
+  await click(d, "공공임대");
+  await click(d, "임대 조건 직접 비교");
+  await expect(field(d, "월세")).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(button(d, "임대 조건 직접 비교")).toBeVisible();
+  await click(d, "임대 조건 직접 비교");
+  const values = [
+    ["보증금", "600"],
+    ["월세", "25"],
+    ["월 관리비·공과금", "10"],
+    ["자취방 왕복비", "3300"],
+    ["자취방 왕복 시간", "45"],
+  ];
+  for (const [name, value] of values) await fill(d, name, value);
+  await page.mouse.click(5, 5);
+  await expect(d).toContainText("입력한 조건을 버릴까요?");
+  await click(d, "취소");
+  for (const [name, value] of values) await expect(field(d, name)).toHaveValue(value);
+  await page.keyboard.press("Escape");
+  await expect(d).toContainText("입력한 조건을 버릴까요?");
+  await page.keyboard.press("Escape");
+  await expect(field(d, "월세")).toHaveValue("25");
+  await click(d, "닫기");
+  await click(d, "변경 버리기");
+  await expect(button(d, "임대 조건 직접 비교")).toBeVisible();
+});
+
+test("운영 점검 · 가져온 광고와 비교에 반영한 계약의 기간과 월 부담을 분리", async ({ page }) => {
+  const d = await open(page);
+  await click(d, "매물 가져오기");
+  await fill(
+    d,
+    "매물 내용",
+    "삼송동 오피스텔 보증금 1000만원 월세 45만원 계약기간 24개월, 관리비 5만원",
+  );
+  await click(d, "조건 읽기");
+  await expect(field(d, "계약기간")).toHaveValue("24");
+  await click(d, "확인하고 비교하기");
+  await click(d, "12개월");
+  await select(d, "월 관리비·공과금", "value");
+  await fill(d, "월 관리비·공과금 직접 입력", "80000");
+  await fill(d, "자취방 왕복비", "0");
+  await click(d, "비교에 추가");
+  await click(page, "월~목 · 주 4일");
+  await click(page, "바로 비교");
+  const row = page.locator(".cost-row").filter({ hasText: "삼송동 오피스텔" });
+  await row.locator("summary").first().click();
+  await expect(row.locator(".post-source")).toContainText("가져온 원문 기준");
+  await expect(row.locator(".post-source")).toContainText("24개월 · 관리비 5만 원");
+  await expect(row).toContainText("비교에 반영한 조건 · 12개월");
+  await expect(row).toContainText("이번 학년도 부담 합계 · 월세 540만 원 · 관리비·공과금 96만 원");
+  await expect(row.locator(".total")).toHaveText("636만 원");
+  await checkWidth(page);
+});

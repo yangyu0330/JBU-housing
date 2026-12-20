@@ -14,9 +14,23 @@ import {
 import { Button } from "@/components/ui/button";
 import { rules } from "@/config";
 import { type RouteInput, type RouteOverride, type TermNo, type Trip } from "@/domain/types";
-import { dayLabels, month } from "@/lib/format";
+import { dateLabel, dayLabels, month } from "@/lib/format";
 import { emptyTrip, yearMonths } from "./model";
 import { whenKey } from "@/domain/travel";
+
+export function MiddayNotice({ route }: { route: RouteInput }) {
+  const dates = (route.overrides ?? [])
+    .flatMap((o) => (o.midday && "date" in o.when ? [o.when.date] : []))
+    .sort();
+  if (!dates.length) return null;
+  return (
+    <small className="note">
+      공강 왕복을 추가한 {dates.slice(0, 3).map(dateLabel).join(", ")}
+      {dates.length > 3 ? " 외 " + (dates.length - 3) + "일" : ""}은 기본값을 바꿔도 기존 하루
+      총액을 유지해요. ‘내 한 주’에서 해당 날짜를 다시 계산하거나 삭제할 수 있어요.
+    </small>
+  );
+}
 
 export function TripFields({
   trip,
@@ -128,6 +142,11 @@ function OverrideEditor({
         <strong>경로 예외 {index + 1}</strong>
         <Remove label={"예외 " + (index + 1) + " 삭제"} onClick={remove} />
       </div>
+      {item.midday && (
+        <small>
+          공강 왕복을 포함한 하루 총액이에요. 여기서 직접 수정하면 공강과의 연결이 해제돼요.
+        </small>
+      )}
       <div className="fields">
         <Select
           label="적용 기준"
@@ -261,6 +280,7 @@ export function RouteFields({
       )}
       {!dorm && (
         <div className="substack">
+          <MiddayNotice route={route} />
           <CheckField
             checked={!!route.pass}
             onCheck={(checked) => {
@@ -333,7 +353,12 @@ export function RouteFields({
             isHome={isHome}
             duplicate={keys.indexOf(keys[i]) !== i}
             update={(next) =>
-              update({ ...route, overrides: overrides.map((o, j) => (j === i ? next : o)) })
+              update({
+                ...route,
+                overrides: overrides.map((o, j) =>
+                  j === i ? { when: next.when, use: next.use } : o,
+                ),
+              })
             }
             remove={() => update({ ...route, overrides: overrides.filter((_, j) => j !== i) })}
           />

@@ -171,6 +171,30 @@ export function shiftQuote(
   ];
   return next;
 }
+export function savedMidday(room: RentalChoice, date: string) {
+  const entry = room.overrides?.find((o) => "date" in o.when && o.when.date === date);
+  if (
+    !entry?.midday ||
+    entry.use === "home" ||
+    entry.use.journey ||
+    entry.use.dailyMin === null ||
+    entry.use.dailyKrw === null
+  )
+    return;
+  return { ...entry.midday, dailyMin: entry.use.dailyMin, dailyKrw: entry.use.dailyKrw };
+}
+
+export function changeMidday(w: Snapshot, id: string, date: string, action: "keep" | "remove") {
+  const next = structuredClone(w);
+  const room = next.input.rent.choices.find((x) => x.id === id);
+  if (!room || !savedMidday(room, date)) throw Error("공강에 추가한 왕복만 바꿀 수 있어요.");
+  const overrides = room.overrides!;
+  const index = overrides.findIndex((o) => "date" in o.when && o.when.date === date);
+  if (action === "keep") overrides[index].midday!.fixed = true;
+  else overrides.splice(index, 1);
+  return next;
+}
+
 export function middayQuote(
   w: Snapshot,
   roomId: string,
@@ -199,13 +223,11 @@ export function middayQuote(
     throw Error("기본 왕복비와 시간이 확인된 정규 등교일만 추가할 수 있어요.");
   const slots = activeClasses(s, term, next.decisions?.[term], rules);
   const breaks = gapsBetween(slots, next.study?.extras?.[term] ?? [], weekday(date));
-  if (
-    !breaks?.some((g) => {
-      const h = homeBreak(g, walk, rest, 10);
-      return h?.feasible && h.available > 0;
-    })
-  )
-    throw Error("집에서 쉴 시간이 부족하거나 수업 시각이 미정이에요.");
+  const gap = breaks?.find((g) => {
+    const h = homeBreak(g, walk, rest, 10);
+    return h?.feasible && h.available > 0;
+  });
+  if (!gap) throw Error("집에서 쉴 시간이 부족하거나 수업 시각이 미정이에요.");
   if (!Number.isSafeInteger(extraKrw) || extraKrw < 0 || extraKrw > 1_000_000_000)
     throw Error("추가 왕복비를 확인해 주세요.");
   const dailyMin = room.dailyMin + walk.fromSchool! + walk.toSchool!;
@@ -213,7 +235,18 @@ export function middayQuote(
   const dailyKrw = room.dailyKrw + extraKrw;
   room.overrides = [
     ...(room.overrides ?? []),
-    { when: { date }, use: { dailyMin, dailyKrw, walking: !!room.walking && extraKrw === 0 } },
+    {
+      when: { date },
+      use: { dailyMin, dailyKrw, walking: !!room.walking && extraKrw === 0 },
+      midday: {
+        extraKrw,
+        fromSchool: walk.fromSchool!,
+        toSchool: walk.toSchool!,
+        rest,
+        gapStart: gap.end,
+        gapEnd: gap.next,
+      },
+    },
   ];
   return next;
 }

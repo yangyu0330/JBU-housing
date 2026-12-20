@@ -24,6 +24,7 @@ type Props = {
   setPair: (pair: Pair) => void;
   save: (next: Snapshot) => boolean;
   pick: Tools["pick"];
+  editRoom: Tools["editRoom"];
   close: () => void;
   demo: boolean;
   startDemo: () => void;
@@ -38,6 +39,7 @@ export default function Assistant({
   setPair,
   save,
   pick,
+  editRoom,
   close,
   demo,
   startDemo,
@@ -92,6 +94,7 @@ export default function Assistant({
     access,
     data,
     pick,
+    editRoom,
     go,
     scenario,
     filtered,

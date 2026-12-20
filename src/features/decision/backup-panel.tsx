@@ -129,6 +129,7 @@ export function BackupPanel({ input, term, selected, areas, filtered, change, pr
       : roomLabel(
           input.rent.choices.find((r) => r.id === id),
           areas,
+          input.rent.choices,
         );
   const target: Target | undefined = origin
     ? {

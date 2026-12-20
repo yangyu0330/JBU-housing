@@ -75,6 +75,15 @@ for (const width of [320, 360, 768, 1280]) {
       }
       await check();
       await page.keyboard.press("Escape");
+      if (label === "이 방에 설정") {
+        await expect(d).toHaveAccessibleName("입력한 조건을 버릴까요?");
+        await check();
+        await page.keyboard.press("Escape");
+        await expect(d.getByRole("checkbox", { name: "공동 자취 비용 나누기" })).toBeChecked();
+        await page.keyboard.press("Escape");
+        await expect(d).toHaveAccessibleName("입력한 조건을 버릴까요?");
+        await button(d, "변경 버리기").press("Enter");
+      }
       await expect(d).not.toBeVisible();
       await expect(trigger).toBeFocused();
     }

@@ -38,5 +38,6 @@ export function dayRange(days: number[]) {
 }
 export function particle(name: string, withFinal = "이", withoutFinal = "가") {
   const code = name.charCodeAt(name.length - 1) - 0xac00;
-  return name + (code >= 0 && code <= 11171 && code % 28 !== 0 ? withFinal : withoutFinal);
+  const final = (code >= 0 && code <= 11171 && code % 28 !== 0) || /[013678]$/.test(name);
+  return name + (final ? withFinal : withoutFinal);
 }

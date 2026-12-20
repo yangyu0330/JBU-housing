@@ -18,7 +18,7 @@ import {
   type RoomPost,
 } from "@/lib/room-posts";
 import { firstYm } from "@/config";
-import { newRoom, presetSpan, uniqueId } from "../compare/model";
+import { newRoom, nextRoomName, presetSpan, uniqueId } from "../compare/model";
 import { districtFor, type District } from "@/lib/housing-market";
 import { isBusArea, linesFor } from "@/lib/campus-buses";
 import type { RoomAlerts } from "./use-room-alerts";
@@ -28,13 +28,17 @@ import { RouteOffersPanel } from "./route-offers-panel";
 import { AlertsPanel } from "./alerts-panel";
 import { ListingImport } from "./listing-import";
 import { NoticesPanel } from "./notices-panel";
-import { Nearby, type ListingSeed, type Neighborhood } from "./nearby";
+import { Nearby, type ListingSeed } from "./nearby";
+import type { Neighborhood } from "@/lib/room-address";
 import { facilities } from "@/lib/facilities";
 import type { MarketBudget } from "./market-panel";
 
 type Props = {
   alerts: RoomAlerts;
-  initial?: BoardTab;
+  tab: BoardTab;
+  setTab: (tab: BoardTab) => void;
+  nearby: Neighborhood;
+  change: (value: Neighborhood) => void;
   routeView: RouteView;
   onRouteChange: (view: RouteView) => void;
   close: () => void;
@@ -172,11 +176,12 @@ export function RoomBoard({
   alerts,
   routeView,
   onRouteChange,
-  initial = "route",
+  tab,
+  setTab,
+  nearby,
+  change,
 }: Props) {
-  const [tab, setTab] = useState<BoardTab>(initial);
   const [alertFromSearch, presetAlerts] = useState<RouteAlertPreset>();
-  const [nearby, change] = useState<Neighborhood>({ area: "화정동", view: "route" });
   const [seed, applySeed] = useState<ListingSeed>();
   const [budget, applyBudget] = useState<MarketBudget & { key: number }>({ ...noBudget, key: 0 });
   const count = alerts.watch?.events.length ?? 0;
@@ -266,7 +271,7 @@ export function RoomBoard({
             budget={budget}
             change={change}
             active={tab === "nearby"}
-            number={rooms.length + 1}
+            defaultName={nextRoomName(rooms)}
             choose={choose}
             bring={(seed) => {
               applySeed(seed);
@@ -334,7 +339,7 @@ function SchoolPosts({
   }
   function manual() {
     const room = newRoom(uniqueId("room"));
-    room.name = "자취방 " + (rooms.length + 1);
+    room.name = nextRoomName(rooms);
     choose(room, true);
   }
   return (

@@ -2,10 +2,17 @@ import { ExternalLink } from "lucide-react";
 import { listingLink, type ListingFields } from "@/lib/listing-import";
 import { shortWon } from "@/lib/format";
 
-export function ListingSource({ item }: { item: ListingFields }) {
+export function ListingSource({
+  item,
+  reviewing = false,
+}: {
+  item: ListingFields;
+  reviewing?: boolean;
+}) {
   const link = item.url && listingLink(item.url);
   return (
     <div className="note post-source">
+      <strong>{reviewing ? "가져온 조건 검토 중" : "가져온 원문 기준"}</strong>
       {link ? (
         <a href={link.url} target="_blank" rel="noreferrer">
           {link.provider} 원문 보기 <ExternalLink />
@@ -18,6 +25,8 @@ export function ListingSource({ item }: { item: ListingFields }) {
           item.area,
           item.type,
           item.sqm && item.sqm + "㎡",
+          item.depositKrw !== null && "보증금 " + shortWon(item.depositKrw),
+          item.rentKrw !== null && "월세 " + shortWon(item.rentKrw),
           item.months && item.months + "개월",
           item.minimumMonths && "최소 " + item.minimumMonths + "개월",
           item.feeKrw !== null && "관리비 " + shortWon(item.feeKrw),
@@ -39,7 +48,10 @@ export function ListingSource({ item }: { item: ListingFields }) {
       {item.registrationWarning && (
         <strong>전입신고가 어렵다는 문구가 있어요. 원문에서 가능 여부를 꼭 확인하세요.</strong>
       )}
-      <small>공실·입주일과 관리비에 포함된 공과금을 따로 확인하세요.</small>
+      <small>
+        {!reviewing && "가져올 때 확인한 값이에요. "}공실·입주일과 관리비에 포함된 공과금을 따로
+        확인하세요.
+      </small>
     </div>
   );
 }
