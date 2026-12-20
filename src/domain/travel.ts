@@ -198,12 +198,23 @@ export function itinerary(
   return { days, routes, passes };
 }
 
+export type DailyTravel = {
+  date: string;
+  term: TermNo;
+  id: string;
+  minutes: number | null;
+  krw: number | null;
+  toSchool?: number | null;
+  fromSchool?: number | null;
+  custom: boolean;
+};
 export function travel(
   input: ComparisonInput,
   plan: Plan,
   legs: ResolvedLeg[],
   calendar: Attendance,
   notices: readonly ShuttleTrip[] = [],
+  observe?: (value: DailyTravel) => void,
 ) {
   const mobility = emptyMobility();
   const summaries = new Map<string, RouteSummary>();
@@ -240,7 +251,18 @@ export function travel(
     );
     recordDay(mobility, date, journey);
     if (minutes !== null && minutes > 1440) throw new Error("왕복 시간은 하루를 넘을 수 없어요.");
-    current.krw = sum([current.krw, route.pass && !months && !override ? null : fare]);
+    const paid = route.pass && !months && !override ? null : fare;
+    observe?.({
+      date,
+      term,
+      id,
+      minutes,
+      krw: paid,
+      toSchool: journey?.toSchool.durationMin,
+      fromSchool: journey?.fromSchool.durationMin,
+      custom: !!override,
+    });
+    current.krw = sum([current.krw, paid]);
     current.minutes = sum([current.minutes, minutes]);
     summaries.set(key, current);
   }

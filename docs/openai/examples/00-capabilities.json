@@ -1,0 +1,17 @@
+{
+  "kind": "synthetic-fixture",
+  "permitted": {
+    "text": true,
+    "image": true,
+    "liveVoice": true,
+    "liveCamera": true,
+    "maxVisitSeconds": 180
+  },
+  "disabled": {
+    "text": false,
+    "image": false,
+    "liveVoice": false,
+    "liveCamera": false,
+    "maxVisitSeconds": 0
+  }
+}

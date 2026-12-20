@@ -21,6 +21,12 @@ export default defineConfig({
     ? undefined
     : {
         command: "npm run start -- --hostname 127.0.0.1 --port 3190",
+        env: {
+          JBU_ROOM_FEED: "off",
+          JBU_PUBLIC_FEED: "off",
+          JBU_ROUTE_FEED: "off",
+          GBIS_SERVICE_KEY: "",
+        },
         url: baseURL,
         reuseExistingServer: false,
         timeout: 90000,

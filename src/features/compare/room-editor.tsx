@@ -10,9 +10,12 @@ import { buildLeaseLedger, chargePeriods, refreshEdits } from "@/domain/lease";
 import { cashNeeded, myDeposit } from "@/domain/funding";
 import { FundingFields } from "@/features/planning/funding-fields";
 import { NoticeSource } from "@/features/planning/notices";
+import { PostSource, ReusePostCosts } from "@/features/rooms/post-source";
+import { ListingSource } from "@/features/rooms/listing-source";
+import { PublicSource } from "@/features/rooms/public-source";
 import { checkRoute } from "@/domain/travel";
 import type { Area, LeaseSpan, RentalChoice, RouteInput } from "@/domain/types";
-import { won } from "@/lib/format";
+import { shortWon, won } from "@/lib/format";
 import {
   type Snapshot,
   emptyTrip,
@@ -27,11 +30,12 @@ import {
 } from "./model";
 import { Billing, Spans } from "./billing";
 import { Extras, InheritedCost, MoreCosts } from "./cost-fields";
-import { RouteFields } from "./route-fields";
+import { RouteFields, TripFields } from "./route-fields";
 import { extraPreview } from "./extra-preview";
 import { ApplicableDates } from "@/features/mobility/route-button";
 
 export type RoomDraft = {
+  quick?: boolean;
   decisionTarget?: string;
   room: RentalChoice;
   focusFunding?: boolean;
@@ -53,6 +57,7 @@ type Props = RoomDraft & {
   parentError: string;
 };
 export function RoomEditor({
+  quick,
   decisionTarget,
   room: original,
   focusFunding,
@@ -67,6 +72,7 @@ export function RoomEditor({
 }: Props) {
   const { input } = workspace;
   const isEdit = input.rent.choices.some((c) => c.id === original.id);
+  const [simple, setSimple] = useState(!!quick && !isEdit && !copy);
   const initialPlan = input.plans.find((p) => isRoomPlan(p, original.id));
   const [room, setRoom] = useState(() => structuredClone(original));
   const [home, setHome] = useState<RouteInput>(input.home ?? emptyTrip());
@@ -92,6 +98,7 @@ export function RoomEditor({
   const [error, setError] = useState("");
   const [relink, setRelink] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const quickBills = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!focusFunding) return;
     const frame = requestAnimationFrame(() => {
@@ -118,6 +125,7 @@ export function RoomEditor({
   const wasLinked = linked.length > 0;
 
   const common = input.rent;
+  const listedFee = room.imported?.feeKrw;
   const moving = room.movingKrw === undefined ? common.movingKrw : room.movingKrw;
   let ledger = null,
     wholeLedger = null,
@@ -235,21 +243,28 @@ export function RoomEditor({
           <div className="row wrap-row">
             <h3>
               <House />
-              {room.notice
-                ? "공공임대 비교"
-                : room.areaCode
-                  ? roomLabel({ ...room, name: undefined }, areas)
-                  : "내가 찾은 방"}
+              {room.post
+                ? "학교 게시글 참고"
+                : room.notice
+                  ? "공공임대 비교"
+                  : room.areaCode
+                    ? roomLabel({ ...room, name: undefined }, areas)
+                    : "내가 찾은 방"}
             </h3>
             <span className="badge">
-              {source.kind === "manual"
-                ? "직접 설정"
-                : source.kind === "mode"
-                  ? "대표 조합 참고"
-                  : "개별 거래 참고"}
+              {room.post
+                ? "공실 미확인"
+                : source.kind === "manual"
+                  ? "직접 설정"
+                  : source.kind === "mode"
+                    ? "대표 조합 참고"
+                    : "개별 거래 참고"}
             </span>
           </div>
           {room.notice && <NoticeSource room={room} editing />}
+          {room.post && <PostSource room={room} />}
+          {room.imported && <ListingSource item={room.imported} />}
+          <PublicSource room={room} />
           {source.kind !== "manual" ? (
             <p className="muted">
               과거 계약 가격을 참고한 견적이에요. 실제 계약일과 납부 횟수를 확인해 주세요.
@@ -300,24 +315,26 @@ export function RoomEditor({
               </CheckField>
             </fieldset>
           )}
-          <div className="actions">
-            {(["new", "existing"] as const).map((entry) => (
-              <Toggle
-                key={entry}
-                pressed={room.entry === entry}
-                onClick={() =>
-                  entry !== room.entry &&
-                  patch({
-                    entry,
-                    preWindowKrw: entry === "existing" || !before ? 0 : null,
-                    paidAtEntryKrw: 0,
-                  })
-                }
-              >
-                {entry === "new" ? "새 계약" : "이미 거주 중"}
-              </Toggle>
-            ))}
-          </div>
+          {!simple && (
+            <div className="actions">
+              {(["new", "existing"] as const).map((entry) => (
+                <Toggle
+                  key={entry}
+                  pressed={room.entry === entry}
+                  onClick={() =>
+                    entry !== room.entry &&
+                    patch({
+                      entry,
+                      preWindowKrw: entry === "existing" || !before ? 0 : null,
+                      paidAtEntryKrw: 0,
+                    })
+                  }
+                >
+                  {entry === "new" ? "새 계약" : "이미 거주 중"}
+                </Toggle>
+              ))}
+            </div>
+          )}
           <div className="fields">
             <Numeric
               label="보증금"
@@ -334,26 +351,78 @@ export function RoomEditor({
               onValue={(n) => setPriceField("rentKrw", n)}
             />
           </div>
-          <InheritedCost
-            label="월 관리비·공과금"
-            value={room.monthlyBillsKrw}
-            common={common.monthlyBillsKrw}
-            bills
-            onChange={(monthlyBillsKrw) =>
-              patch({ monthlyBillsKrw: monthlyBillsKrw === "skip" ? undefined : monthlyBillsKrw })
-            }
-          />
+          {listedFee != null && room.monthlyBillsKrw == null && (
+            <div className="substack">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => patch({ monthlyBillsKrw: listedFee })}
+              >
+                원문 관리비 {shortWon(listedFee)}으로 채우기
+              </Button>
+              <small>별도로 내는 전기·수도·가스비가 있으면 합산해 주세요.</small>
+            </div>
+          )}
+          {simple && common.monthlyBillsKrw === null ? (
+            <div ref={quickBills} className="substack">
+              <ReusePostCosts
+                room={room}
+                rooms={input.rent.choices}
+                apply={(costs) => {
+                  if (validate(form.current)) patch(costs);
+                }}
+              />
+              <Numeric
+                label="월 관리비·공과금"
+                unit="man"
+                value={room.monthlyBillsKrw}
+                placeholder="모르면 비워 두세요"
+                hint="월세 외에 내는 금액이에요. 모두 포함이면 0을 입력하세요."
+                onValue={(monthlyBillsKrw) =>
+                  patch({ monthlyBillsKrw: monthlyBillsKrw ?? undefined })
+                }
+              />
+            </div>
+          ) : (
+            <InheritedCost
+              label="월 관리비·공과금"
+              value={room.monthlyBillsKrw}
+              common={common.monthlyBillsKrw}
+              bills
+              onChange={(monthlyBillsKrw) =>
+                patch({ monthlyBillsKrw: monthlyBillsKrw === "skip" ? undefined : monthlyBillsKrw })
+              }
+            />
+          )}
         </section>
-        <Spans spans={room.spans} problem={problem} update={spans} />
-        <FundingFields
-          room={room}
-          ledger={ledger}
-          patch={patch}
-          funding={entry?.funding}
-          error={room.financing ? paidError : ""}
-          priced={price.depositKrw !== null && price.rentKrw !== null}
-        />
-        {wholeLedger && (
+        {simple && (
+          <div className="substack">
+            <p className="muted">
+              {firstYm}부터 12개월 새 계약으로 계산해요. 관리비와 왕복비가 미정이면 연간 비용
+              순위에서 빠져요.
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (validate(quickBills.current)) setSimple(false);
+              }}
+            >
+              계약기간·추가 비용 설정
+            </Button>
+          </div>
+        )}
+        {!simple && <Spans spans={room.spans} problem={problem} update={spans} />}
+        {!simple && (
+          <FundingFields
+            room={room}
+            ledger={ledger}
+            patch={patch}
+            funding={entry?.funding}
+            error={room.financing ? paidError : ""}
+            priced={price.depositKrw !== null && price.rentKrw !== null}
+          />
+        )}
+        {!simple && wholeLedger && (
           <Billing ledger={wholeLedger} room={room} update={(edits) => patch({ edits })} />
         )}
         <section className="stack">
@@ -364,7 +433,11 @@ export function RoomEditor({
           <ApplicableDates
             value={ledger ? assigned.filter((d) => !ledger.uncoveredDates.includes(d)) : undefined}
           >
-            <RouteFields route={room} label="자취방" update={(route) => patch(route)} />
+            {simple ? (
+              <TripFields trip={room} label="자취방" update={(trip) => patch(trip)} />
+            ) : (
+              <RouteFields route={room} label="자취방" update={(route) => patch(route)} />
+            )}
           </ApplicableDates>
           {gaps > 0 && (
             <div className="inset stack">
@@ -408,35 +481,37 @@ export function RoomEditor({
               계약이 바뀌었어요. 비용 더하기에서 월별 항목의 적용 월을 확인해 주세요.
             </p>
           )}
-          <MoreCosts>
-            <InheritedCost
-              label="자취 본가 방문비"
-              common={common.visitsKrw}
-              value={room.visitsKrw}
-              onChange={(visitsKrw) => patch({ visitsKrw })}
-            />
-            {newLease && (
+          {!simple && (
+            <MoreCosts>
               <InheritedCost
-                label="첫 이사·중개비"
-                common={common.movingKrw}
-                value={room.movingKrw}
-                onChange={(movingKrw) => patch({ movingKrw })}
+                label="자취 본가 방문비"
+                common={common.visitsKrw}
+                value={room.visitsKrw}
+                onChange={(visitsKrw) => patch({ visitsKrw })}
               />
-            )}
-            <Extras
-              scope="이 방"
-              preview={() => {
-                const next = structuredClone(workspace);
-                saveRoom(next, room, standalone, targets);
-                return extraPreview(selectedInput(next), areas, room.id);
-              }}
-              suggestedMonths={ledger?.months
-                .filter((m) => m.coverage !== "outside")
-                .map((m) => m.ym)}
-              items={room.extras}
-              onChange={(extras) => patch({ extras })}
-            />
-          </MoreCosts>
+              {newLease && (
+                <InheritedCost
+                  label="첫 이사·중개비"
+                  common={common.movingKrw}
+                  value={room.movingKrw}
+                  onChange={(movingKrw) => patch({ movingKrw })}
+                />
+              )}
+              <Extras
+                scope="이 방"
+                preview={() => {
+                  const next = structuredClone(workspace);
+                  saveRoom(next, room, standalone, targets);
+                  return extraPreview(selectedInput(next), areas, room.id);
+                }}
+                suggestedMonths={ledger?.months
+                  .filter((m) => m.coverage !== "outside")
+                  .map((m) => m.ym)}
+                items={room.extras}
+                onChange={(extras) => patch({ extras })}
+              />
+            </MoreCosts>
+          )}
         </section>
         <section className="stack">
           <h3>
@@ -454,7 +529,7 @@ export function RoomEditor({
           {before && !newLease && (
             <small>이미 거주 중인 계약의 3월 전 비용은 기존 부담으로 보고 0원으로 계산해요.</small>
           )}
-          {newLease ? (
+          {simple ? null : newLease ? (
             <Numeric
               label="이미 낸 입주 금액"
               value={room.paidAtEntryKrw ?? 0}

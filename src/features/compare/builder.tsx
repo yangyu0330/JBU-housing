@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button, Toggle } from "@/components/ui/button";
+import { Launch } from "../assist/launch";
 import { Fold, Numeric, Select, validate, reveal } from "@/components/ui/fields";
 import { attendance, terms } from "@/domain/calendar";
 import { dormCharges } from "@/domain/plans";
@@ -57,6 +58,7 @@ type Props = RoomActions & {
   explore: () => void;
   add: () => void;
   showPublic: () => void;
+  showBoard: () => void;
 };
 type Section = Pick<Props, "w" | "change" | "areas">;
 const modes = [
@@ -103,14 +105,38 @@ function HomeFields({ w, change, areas }: Section) {
     </section>
   );
 }
-function FirstStep({ w, change, areas }: Section) {
+function FirstStep({
+  w,
+  change,
+  areas,
+  showBoard,
+  roomFirst,
+}: Section & Pick<Props, "showBoard"> & { roomFirst: boolean }) {
   const choose = (mode: Mode) =>
     change(
       (d) =>
         (d.modes = d.modes.includes(mode) ? d.modes.filter((m) => m !== mode) : [...d.modes, mode]),
     );
+  const schedule = (
+    <section className="card stack" key="schedule">
+      <h2>
+        <CalendarDays />
+        시간표
+      </h2>
+      <p className="muted">
+        정규학기만 계산해요. 공휴일은 자동으로 빼고 시험 주간에는 같은 요일로 계산해요.
+      </p>
+      <Launch page="week" small>
+        시간표 사진·근로 일정으로 한 주 보기
+      </Launch>
+      <Weekdays schedule={w.input.schedule} change={change} configured={w.decisions} />
+      <DateExceptions schedule={w.input.schedule} change={change} />
+      <CourseSetup w={w} change={change} />
+    </section>
+  );
   return (
     <>
+      {roomFirst && schedule}
       <section className="card stack" id="modes">
         <h2>
           <Route />
@@ -125,20 +151,30 @@ function FirstStep({ w, change, areas }: Section) {
             </Toggle>
           ))}
         </div>
+        {w.modes.includes("rent") && (
+          <div className="substack">
+            {!roomFirst && w.input.rent.choices.length > 0 && (
+              <div className="note">
+                {w.input.rent.choices.length === 1 ? (
+                  <>
+                    <strong>{roomLabel(w.input.rent.choices[0], areas)}</strong>
+                    {" · 월세 "}
+                    {shortWon(w.input.rent.choices[0].rentKrw)}
+                  </>
+                ) : (
+                  <strong>저장한 방 {w.input.rent.choices.length}개</strong>
+                )}
+              </div>
+            )}
+            <Button variant="secondary" onClick={showBoard} aria-haspopup="dialog">
+              <House />
+              최근 자취방 보기
+            </Button>
+          </div>
+        )}
         <CustomPlans w={w} change={change} areas={areas} />
       </section>
-      <section className="card stack">
-        <h2>
-          <CalendarDays />
-          시간표
-        </h2>
-        <p className="muted">
-          정규학기만 계산해요. 공휴일은 자동으로 빼고 시험 주간에는 같은 요일로 계산해요.
-        </p>
-        <Weekdays schedule={w.input.schedule} change={change} configured={w.decisions} />
-        <DateExceptions schedule={w.input.schedule} change={change} />
-        <CourseSetup w={w} change={change} />
-      </section>
+      {!roomFirst && schedule}
       {usesHome(w) && <HomeFields w={w} change={change} areas={areas} />}
     </>
   );
@@ -310,7 +346,17 @@ function DormStep({ w, change, areas }: Section) {
   );
 }
 
-function RoomsStep({ w, areas, change, add, explore, openRoom, removeRoom, showPublic }: Props) {
+function RoomsStep({
+  w,
+  areas,
+  change,
+  add,
+  explore,
+  openRoom,
+  removeRoom,
+  showPublic,
+  showBoard,
+}: Props) {
   const { input } = w;
   const { rent } = input;
   return (
@@ -350,7 +396,11 @@ function RoomsStep({ w, areas, change, add, explore, openRoom, removeRoom, showP
         </Fold>
         <small>{filterLabel(input.filter)}</small>
         <div className="actions wrap-row">
-          <Button onClick={explore}>
+          <Button onClick={showBoard} aria-haspopup="dialog">
+            <House />
+            최근 자취방 보기
+          </Button>
+          <Button variant="outline" onClick={explore}>
             <MapPinned />
             과거 거래에서 찾기
           </Button>
@@ -371,11 +421,13 @@ function RoomsStep({ w, areas, change, add, explore, openRoom, removeRoom, showP
               <div className="row wrap-row">
                 <strong>{roomLabel(room, areas)}</strong>
                 <small>
-                  {room.notice
-                    ? "공공임대 가정"
-                    : room.source.kind === "manual"
-                      ? "직접 설정"
-                      : "과거 거래 참고"}
+                  {room.post
+                    ? "학교 게시글 참고"
+                    : room.notice
+                      ? "공공임대 가정"
+                      : room.source.kind === "manual"
+                        ? "직접 설정"
+                        : "과거 거래 참고"}
                 </small>
               </div>
               {quoteNote(room) && <small>{quoteNote(room)}</small>}
@@ -439,14 +491,25 @@ function RoomsStep({ w, areas, change, add, explore, openRoom, removeRoom, showP
 export function Builder(props: Props) {
   const { w, screen, editing, change, areas, back, cancel, commit, next, error } = props;
   const form = useRef<HTMLFormElement>(null);
-  const [issue, setIssue] = useState("");
+  const [failure, setFailure] = useState<{ message: string; at: Snapshot }>();
+  const issue = failure?.at === w ? failure.message : "";
   const order = steps(w);
   const index = order.indexOf(screen);
   const last = index === order.length - 1;
-  function submit() {
-    setIssue("");
+  const roomFirst = !editing && screen === "schedule" && w.input.rent.choices.length > 0;
+  const readyToCompare =
+    !editing &&
+    screen === "schedule" &&
+    order[index + 1] === "rooms" &&
+    w.modes.includes("rent") &&
+    w.input.rent.choices.length > 0 &&
+    selectedInput(w).plans.every((p) =>
+      p.terms.every((leg) => leg.kind !== "rent" || !!leg.roomId),
+    );
+  function submit(skipRooms = false) {
+    setFailure(undefined);
     const fail = (message: string, selector: string) => {
-      setIssue(message);
+      setFailure({ message, at: w });
       reveal(form.current?.querySelector<HTMLElement>(selector) ?? null);
     };
     if (!validate(form.current)) return;
@@ -471,7 +534,7 @@ export function Builder(props: Props) {
     }
     if (screen === "rooms" && w.input.filter.minSqm > w.input.filter.maxSqm)
       return fail("최소 면적이 최대 면적보다 커요.", 'input[aria-label="최소 면적"]');
-    if (last) commit();
+    if (last || (skipRooms && readyToCompare)) commit();
     else next(order[index + 1]);
   }
   return (
@@ -490,13 +553,22 @@ export function Builder(props: Props) {
       <div className="step-title">
         <div className="step-bar" aria-hidden="true">
           {order.map((step, i) => (
-            <span key={step} className={i <= index ? "active" : ""} />
+            <span key={step} className={readyToCompare || i <= index ? "active" : ""} />
           ))}
         </div>
         <small>
-          조건 입력 {index + 1} / {order.length}
+          {readyToCompare ? "자취방 선택 완료" : "조건 입력 " + (index + 1) + " / " + order.length}
         </small>
-        <h1>{titles[screen]}</h1>
+        <h1>{roomFirst ? "등교 요일을 골라요" : titles[screen]}</h1>
+        {roomFirst && w.modes.includes("rent") && (
+          <small>
+            {w.input.rent.choices.length === 1
+              ? roomLabel(w.input.rent.choices[0], areas) +
+                " · 월세 " +
+                shortWon(w.input.rent.choices[0].rentKrw)
+              : "저장한 방 " + w.input.rent.choices.length + "개"}
+          </small>
+        )}
       </div>
       <form
         ref={form}
@@ -508,7 +580,13 @@ export function Builder(props: Props) {
         }}
       >
         {screen === "schedule" ? (
-          <FirstStep w={w} change={change} areas={areas} />
+          <FirstStep
+            w={w}
+            change={change}
+            areas={areas}
+            showBoard={props.showBoard}
+            roomFirst={roomFirst}
+          />
         ) : screen === "dorm" ? (
           <DormStep w={w} change={change} areas={areas} />
         ) : (
@@ -531,16 +609,25 @@ export function Builder(props: Props) {
               취소
             </Button>
           )}
-          <Button size="lg" type="submit">
-            {last
-              ? screen === "rooms" && !w.input.rent.choices.length && selectedInput(w).plans.length
-                ? "먼저 결과 보기"
-                : editing
-                  ? "변경 적용"
-                  : "비교 결과 보기"
-              : "다음"}
-            <ArrowRight />
+          <Button size="lg" type="submit" variant={readyToCompare ? "outline" : "primary"}>
+            {readyToCompare
+              ? "방 조건 수정"
+              : last
+                ? screen === "rooms" &&
+                  !w.input.rent.choices.length &&
+                  selectedInput(w).plans.length
+                  ? "먼저 결과 보기"
+                  : editing
+                    ? "변경 적용"
+                    : "비교 결과 보기"
+                : "다음"}
+            {!readyToCompare && <ArrowRight />}
           </Button>
+          {readyToCompare && (
+            <Button size="lg" onClick={() => submit(true)}>
+              바로 비교 <ArrowRight />
+            </Button>
+          )}
         </div>
       </form>
     </main>

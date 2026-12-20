@@ -63,3 +63,74 @@ test("P01 · 실제 빌드의 장소·양방향·정류장 조회와 브라우�
     /fixture-place|fixture-route|omitted-fixture|dapi\.kakao\.com\/v2\/local\/|api\.odsay\.com/;
   expect(observed.flatMap((text) => text.match(serverOnly)?.[0] ?? [])).toEqual([]);
 });
+
+test("집부대 AI · 실제 빌드의 세션·동일 출처·시간표 재판독·원문 확인과 노출 범위", async ({
+  page,
+}) => {
+  const external: string[] = [],
+    checked: Promise<void>[] = [],
+    codes: number[] = [],
+    calls: string[] = [];
+  let exposed = false;
+  const guard = (s: string) => {
+    if (
+      /fixture-ai-local|omitted-fixture|api\.openai\.com\/v1|Bearer fixture|expectedOpenaiSubset/.test(
+        s,
+      )
+    )
+      exposed = true;
+  };
+  page.on("console", (m) => guard(m.text()));
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (/^https?:/.test(url.protocol) && url.hostname !== "127.0.0.1") external.push(url.hostname);
+    guard(r.url());
+    guard(r.postData() ?? "");
+    guard(JSON.stringify(r.headers()));
+    if (url.pathname === "/api/ai/drafts") {
+      const body = r.postDataJSON();
+      expect(r.headers()["x-jbu-csrf"]).toBeTruthy();
+      expect(body).not.toHaveProperty("model");
+      calls.push(body.source?.check ?? body.task);
+    }
+  });
+  page.on("response", (r) => {
+    if (["fetch", "script", "document"].includes(r.request().resourceType()))
+      checked.push(r.text().then(guard));
+    if (r.url().includes("/api/ai/drafts")) codes.push(r.status());
+  });
+  await page.goto("/");
+  await expect(page.locator(".stats")).toContainText("1,721건");
+  await click(page, "AI로 자취방 고르기");
+  const d = dialog(page);
+  await click(d, "예문 넣기 · 보증금 500만 원, 월세 50만 원");
+  expect(calls).toEqual([]);
+  expect(await page.evaluate(() => document.cookie.includes("jbu-local-ai"))).toBe(false);
+  await click(d, "조건 읽기");
+  await click(d, "이 조건 미리 보기");
+  await expect(d).toContainText("계약 132건");
+  await click(d, "방 두 곳으로 한 주 체험");
+  await click(d, "사진·문장으로 일정 추가");
+  await click(d, "시간표 사진");
+  await d.locator("input[type=file]").setInputFiles("docs/openai/examples/week-crop.png");
+  await click(d, "이 부분만 읽기");
+  await click(d, "Astra로 한 번 더 읽기");
+  await expect(d).toContainText("두 결과의 일정이 같아요");
+  await click(d, "입력 취소");
+  await click(d, "앞 5회");
+  await click(d, "5일 반영하고 질문 보기");
+  await click(d, "AI로 공손하게 바꾸기");
+  await expect(button(d, "AI로 공손하게 바꾸기")).toBeEnabled();
+  await click(d, "이 질문 들고 방 보러 가기");
+  await expect(button(d, "음성 안내 시작")).toHaveCount(0);
+  await click(d, "예문 넣기 · 말 정정");
+  await click(d, "답변 정리");
+  await expect(d).toContainText("정정된 답변");
+  await expect(d).toContainText("월 인터넷 추가액 미정 → 0원");
+  await expect(button(d, "이 방에 반영")).toBeDisabled();
+  await Promise.all(checked);
+  expect(calls).toEqual(["search", "week", "independent", "ask", "answer"]);
+  expect(codes).toEqual([200, 200, 200, 200, 200]);
+  expect(external).toEqual([]);
+  expect(exposed).toBe(false);
+});

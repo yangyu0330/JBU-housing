@@ -24,6 +24,7 @@ export default defineConfig({
   webServer: {
     command:
       "node --import ./tests/provider-fixture.mjs ./node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3191",
+    env: { JBU_ROUTE_FEED: "off" },
     url: baseURL,
     reuseExistingServer: false,
     timeout: 90000,

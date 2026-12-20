@@ -75,6 +75,7 @@ export type TermNo = 1 | 2;
 export type Trip = {
   dailyKrw: number | null;
   dailyMin: number | null;
+  bus?: import("@/lib/campus-buses").BusPick;
   journey?: Journey;
   walking?: boolean;
 };
@@ -151,6 +152,12 @@ export type RentalChoice = Pair &
     sharing?: Share;
     financing?: Financing;
     notice?: { id: string; option?: string };
+    post?: import("@/lib/room-posts").PostReference;
+    suggestedBus?: import("@/lib/campus-buses").BusPick;
+    facility?: Pick<import("@/lib/facilities").Facility, "area" | "lot">;
+    imported?: import("@/lib/listing-import").ListingFields;
+    market?: import("@/lib/housing-market").Contract;
+    lh?: import("@/lib/housing-market").LiveNotice;
     areaCode: string | null;
     source: Source;
     entry: "new" | "existing";

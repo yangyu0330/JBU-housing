@@ -7,3 +7,6 @@
 @import "./mobility.css";
 @import "./planning.css";
 @import "./decision.css";
+@import "./room-board.css";
+@import "./room-discovery.css";
+@import "./assistant.css";

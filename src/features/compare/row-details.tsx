@@ -17,6 +17,9 @@ import { lineLabel } from "./results-format";
 import { RouteButton, routeScope } from "@/features/mobility/route-button";
 import { FundingSummary } from "@/features/planning/funding-fields";
 import { NoticeSource } from "@/features/planning/notices";
+import { PostSource } from "@/features/rooms/post-source";
+import { ListingSource } from "@/features/rooms/listing-source";
+import { PublicSource } from "@/features/rooms/public-source";
 import { myPart } from "@/domain/funding";
 
 export type RoomActions = {
@@ -209,19 +212,29 @@ export function RowDetails({
           <div key={room.id} className="substack room-info">
             <strong>
               {name} ·{" "}
-              {room.source.kind === "manual"
-                ? "직접 설정"
-                : room.source.kind === "mode"
-                  ? "과거 대표 조합"
-                  : "개별 거래"}
+              {room.post
+                ? "학교 게시글 참고"
+                : room.source.kind === "manual"
+                  ? "직접 설정"
+                  : room.source.kind === "mode"
+                    ? "과거 대표 조합"
+                    : "개별 거래"}
             </strong>
             {room.notice && <NoticeSource room={room} />}
-            {!room.notice && source.kind === "manual" && (
-              <small>
-                {quoteNote(room) ??
-                  "직접 정한 가격과 기간이에요. 같은 조건으로 계약할 수 있는지 확인해 주세요."}
-              </small>
-            )}
+            {room.post && <PostSource room={room} />}
+            {room.imported && <ListingSource item={room.imported} />}
+            <PublicSource room={room} />
+            {!room.notice &&
+              !room.post &&
+              !room.imported &&
+              !room.market &&
+              !room.lh &&
+              source.kind === "manual" && (
+                <small>
+                  {quoteNote(room) ??
+                    "직접 정한 가격과 기간이에요. 같은 조건으로 계약할 수 있는지 확인해 주세요."}
+                </small>
+              )}
             {source.kind !== "manual" && (
               <small>
                 {source.kind === "mode"

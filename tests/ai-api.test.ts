@@ -1,0 +1,397 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import sharp from "sharp";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { POST } from "@/app/api/ai/drafts/route";
+import { GET } from "@/app/api/ai/capabilities/route";
+import { GET as mobility } from "@/app/api/capabilities/route";
+import { makeDraft, providerBody, readPreview } from "@/server/ai/drafts";
+import { liveBody } from "@/server/ai/live";
+import {
+  hasPrivateText,
+  draftRequest,
+  aiPreview,
+  disabledAi,
+  type DraftRequest,
+  type VisitRequest,
+} from "@/lib/ai";
+import { capabilities as mobilityFlags } from "@/lib/route-api";
+import { diffRows, normalTimes } from "@/features/assist/second-read";
+import { costPatch } from "@/features/assist/visit-math";
+
+const origin = "http://127.0.0.1:3000";
+const ctx = { key: "local-test-only", signal: new AbortController().signal };
+const read = (name: string) =>
+  JSON.parse(readFileSync(join(process.cwd(), "docs/openai/examples", name + ".json"), "utf8"));
+const examples = ["01-search", "02-week", "03-ask", "04-correction", "05-extra", "06-desk"].map(
+  read,
+);
+const [search, week, ask, correction, extra, desk] = examples;
+const envelope = (data: unknown) => ({
+  status: "completed",
+  output: [
+    {
+      type: "message",
+      role: "assistant",
+      content: [{ type: "output_text", text: JSON.stringify(data) }],
+    },
+  ],
+});
+function preview(ex: (typeof examples)[number], partial: Record<string, unknown>) {
+  return readPreview(ex.browserRequest, envelope({ ...ex.expectedPreview.draft, ...partial }));
+}
+function serve(body: object, status = 200) {
+  const endpoint = vi.fn(async () => Response.json(body, { status }));
+  vi.stubGlobal("fetch", endpoint);
+  return endpoint;
+}
+function session(o = origin) {
+  const response = GET(new Request(o + "/api/ai/capabilities"));
+  return {
+    response,
+    headers: {
+      "Content-Type": "application/json",
+      origin: o,
+      cookie: response.headers.get("set-cookie")?.split(";")[0] ?? "",
+      "X-JBU-CSRF": response.headers.get("x-jbu-csrf") ?? "",
+    },
+  };
+}
+function post(body: unknown, h: Record<string, string>, signal?: AbortSignal) {
+  return POST(
+    new Request(origin + "/api/ai/drafts", {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: h,
+      signal,
+    }),
+  );
+}
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(globalThis, "__jbuAiLimits");
+});
+describe("OpenAI 연결 경계", () => {
+  it("키 없이 외부 요청 없이, 기존 제공자 응답도 그대로", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "");
+    const call = serve({});
+    const { response, headers } = session();
+    expect(await response.json()).toEqual(disabledAi);
+    expect(headers.cookie).toBe("");
+    expect((await post(search.browserRequest, headers)).status).toBe(503);
+    expect(mobilityFlags.safeParse(await mobility().json()).success).toBe(true);
+    expect(mobilityFlags.safeParse({ places: false, transit: false, ai: true }).success).toBe(
+      false,
+    );
+    expect(call).not.toHaveBeenCalled();
+  });
+  it("기본은 로컬이고 배포 원본과 Live 허용은 각각 설정한다", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "test-only");
+    vi.stubEnv("JBU_AI_ORIGIN", "");
+    vi.stubEnv("JBU_AI_LIVE", "");
+    const external = "https://example.invalid";
+    expect(await session(external).response.json()).toEqual(disabledAi);
+    vi.stubEnv("JBU_AI_ORIGIN", external);
+    const first = session(external);
+    expect(await first.response.json()).toMatchObject({ text: true, liveVoice: false });
+    expect(first.response.headers.get("set-cookie")).toMatch(
+      /^__Host-jbu-ai=.+HttpOnly; SameSite=Strict; Secure$/,
+    );
+    vi.stubEnv("JBU_AI_LIVE", "on");
+    expect(await session(external).response.json()).toMatchObject({
+      liveVoice: true,
+      maxVisitSeconds: 180,
+    });
+  });
+  it("인증·출처·요청 검증과 중복 보호 후 한 번만 전송", async () => {
+    vi.stubEnv("OPENAI_API_KEY", ctx.key);
+    const call = serve(search.expectedOpenaiSubset);
+    const { headers: h } = session();
+    const b = search.browserRequest;
+    expect((await post(b, { ...h, cookie: "" })).status).toBe(401);
+    expect((await post(b, { ...h, origin: "https://other.invalid" })).status).toBe(403);
+    expect((await post(b, { ...h, "sec-fetch-site": "cross-site" })).status).toBe(403);
+    expect((await post(b, { ...h, "X-JBU-CSRF": "wrong" })).status).toBe(403);
+    expect((await post(b, { ...h, "Content-Type": "text/plain" })).status).toBe(415);
+    expect((await post({ ...b, tools: [{}] }, h)).status).toBe(400);
+    expect((await post({ ...b, source: { kind: "text", text: "가".repeat(801) } }, h)).status).toBe(
+      400,
+    );
+    expect((await post(b, { ...h, "content-length": "1500000" })).status).toBe(413);
+    expect((await post("z".repeat(1410000), h)).status).toBe(413);
+    const valid = await post(b, h);
+    expect(valid.status).toBe(200);
+    expect(valid.headers.get("cache-control")).toBe("no-store");
+    expect(await valid.json()).toEqual(search.expectedPreview);
+    expect((await post(b, h)).status).toBe(409);
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(call).toHaveBeenCalledWith(
+      "https://api.openai.com/v1/responses",
+      expect.objectContaining({ redirect: "error", cache: "no-store" }),
+    );
+  });
+  it("중단과 제공자 오류 본문을 그대로 내보내지 않는다", async () => {
+    vi.stubEnv("OPENAI_API_KEY", ctx.key);
+    const { headers } = session();
+    const call = serve({ message: "비공개 응답" }, 502);
+    const timed = await post(search.browserRequest, headers, AbortSignal.abort());
+    expect(timed.status).toBe(504);
+    expect(call).not.toHaveBeenCalled();
+    const failed = await post(search.browserRequest, headers);
+    expect(failed.status).toBe(503);
+    expect(await failed.text()).not.toMatch(/비공개|local-test-only|보증금/);
+    serve({}, 429);
+    expect((await post(ask.browserRequest, headers)).status).toBe(429);
+  });
+  it("짧은 기간에 한 세션의 13번째 유료 시도를 차단", async () => {
+    vi.stubEnv("OPENAI_API_KEY", ctx.key);
+    const call = serve(ask.expectedOpenaiSubset),
+      { headers } = session();
+    for (let i = 0; i < 13; i++) {
+      const r = await post({ ...ask.browserRequest, requestId: "local_request_" + i }, headers);
+      expect(r.status).toBe(i < 12 ? 200 : 429);
+    }
+    expect(call).toHaveBeenCalledTimes(12);
+  });
+  it("전화번호·이메일·링크·호수 입력을 전송 전 차단", async () => {
+    const call = serve({});
+    for (const text of [
+      "010-0000-0000",
+      "https://example.invalid",
+      "mail@example.invalid",
+      "101동 302호",
+      "테스트로 17번지",
+    ]) {
+      expect(hasPrivateText(text)).toBe(true);
+      await expect(
+        makeDraft({ ...search.browserRequest, source: { kind: "text", text } }, ctx),
+      ).rejects.toThrow("INVALID_INPUT");
+    }
+    expect(call).not.toHaveBeenCalled();
+  });
+});
+
+describe("응답 구조와 증거", () => {
+  it.each(examples.map((ex, i) => [i + 1, ex] as const))(
+    "예시 %i, 검토 초안만 반환",
+    async (_, ex) => {
+      const req = draftRequest.parse(ex.browserRequest);
+      const body = await providerBody(req);
+      expect(body.store).toBe(false);
+      expect(body.text.format.strict).toBe(true);
+      expect(body.text.format.schema.additionalProperties).toBe(false);
+      expect(JSON.stringify(body)).not.toContain(req.requestId);
+      expect(body).not.toHaveProperty("tools");
+      expect(body.model).toBe(req.task === "week" ? "gpt-6.1-terra" : "gpt-6-luna");
+      const got = readPreview(req, ex.expectedOpenaiSubset);
+      expect(aiPreview.parse(got)).toEqual(ex.expectedPreview);
+      expect(got.status).toBe("review");
+    },
+  );
+  it("독립 재판독에는 원본 조각만 전달하고 Astra 모델을 임의로 바꿀 수 없다", async () => {
+    const { browserRequest: first, expectedPreview } = week;
+    const next = { ...first, source: { ...first.source, check: "independent" } };
+    const body = await providerBody(draftRequest.parse(next));
+    expect(body.model).toBe("gpt-6.3-astra");
+    expect(body.input).toEqual((await providerBody(first)).input);
+    expect(draftRequest.safeParse({ ...next, model: "arbitrary" }).success).toBe(false);
+    expect(
+      draftRequest.safeParse({
+        ...next,
+        source: { kind: "text", text: "수 0900", check: "independent" },
+      }).success,
+    ).toBe(false);
+    expect(draftRequest.safeParse({ ...next, suggested: expectedPreview.draft }).success).toBe(
+      false,
+    );
+    vi.stubEnv("OPENAI_API_KEY", "test");
+    const call = serve(envelope(expectedPreview.draft));
+    const { headers } = session();
+    for (let j = 0; j < 5; j++) {
+      const response = await post({ ...next, requestId: "read_independently_" + j }, headers);
+      expect(response.status).toBe(j === 4 ? 429 : 200);
+    }
+    expect(call).toHaveBeenCalledTimes(4);
+    expect((await post(first, headers)).status).toBe(200);
+  });
+  it("같은 시각과 자정 표기를 정규화하고 추가·누락·중복·종류 변경만 표시", () => {
+    const [a, b, c] = week.expectedPreview.draft.blocks;
+    const cut = { ...b, endMin: 1440, nextDay: false };
+    const actual = normalTimes([a, cut, c]);
+    expect(
+      diffRows(actual, [{ ...c, evidence: "다른 표기" }, { ...b, endMin: 0, nextDay: true }, a]),
+    ).toEqual({ onlyHere: [], onlyThere: [] });
+    const diff = diffRows([a, a, b], [a, { ...b, kind: "other" }]);
+    expect(diff.onlyHere).toHaveLength(2);
+    expect(diff.onlyThere).toHaveLength(1);
+    expect(diff.onlyThere[0]).toContain("기타");
+  });
+  it("시간표는 실제 디코딩 후 위치·EXIF 없이 다시 인코딩", async () => {
+    const img = (await providerBody(week.browserRequest)).input[0].content[1];
+    if (!img.image_url) throw Error("missing image");
+    expect(img.image_url).toContain("data:image/jpeg;base64,");
+    const meta = await sharp(Buffer.from(img.image_url.split(",")[1], "base64")).metadata();
+    expect(meta.exif).toBeUndefined();
+    expect(meta.width).toBe(720);
+    expect(
+      draftRequest.safeParse({
+        ...week.browserRequest,
+        source: { kind: "image", dataUrl: "https://example.invalid" },
+      }).success,
+    ).toBe(false);
+    for (const dataUrl of ["data:image/png;base64,AAAA", "data:image/jpeg;base64,/9j/"]) {
+      await expect(
+        providerBody({ ...week.browserRequest, source: { kind: "image", dataUrl } }),
+      ).rejects.toThrow("UNSUPPORTED_MEDIA");
+    }
+    const oversized = "data:image/png;base64," + Buffer.alloc(1048577).toString("base64");
+    await expect(
+      providerBody({ ...week.browserRequest, source: { kind: "image", dataUrl: oversized } }),
+    ).rejects.toThrow("TOO_LARGE");
+  });
+  it("다른 방·도구 호출·거부·중도 종료를 계산에 넣지 않는다", () => {
+    const req: DraftRequest = ask.browserRequest,
+      good = ask.expectedOpenaiSubset;
+    const message = good.output[0];
+    expect(() => readPreview(req, { ...good, status: "incomplete" })).toThrow("INCOMPLETE");
+    expect(() =>
+      readPreview(req, { ...good, output: [{ ...message, content: [{ type: "refusal" }] }] }),
+    ).toThrow("REFUSED");
+    expect(() =>
+      readPreview(req, { ...good, output: [message, { type: "function_call" }] }),
+    ).toThrow("UPSTREAM_INVALID");
+    expect(() => readPreview(req, { ...good, output: [message, message] })).toThrow(
+      "UPSTREAM_INVALID",
+    );
+    expect(() => preview(ask, { apply: true })).toThrow("UPSTREAM_INVALID");
+    expect(() => preview(ask, { field: "desk" })).toThrow("NO_EVIDENCE");
+    expect(() => preview(ask, { question: "인터넷 2만 원이 맞나요?" })).toThrow("NEEDS_REVIEW");
+    expect(() => preview(ask, { question: "인터넷 있나요? 싼가요?" })).toThrow("NEEDS_REVIEW");
+  });
+  it("단위·범위·금액·근거가 불일치한 답을 거절한다", () => {
+    expect(() => preview(search, { rentKrw: 50 })).toThrow("NO_EVIDENCE");
+    expect(() => preview(search, { issue: "unit" })).toThrow("NEEDS_REVIEW");
+    expect(() =>
+      preview(week, { blocks: [{ ...week.expectedPreview.draft.blocks[0], weekday: 0 }] }),
+    ).toThrow();
+    expect(() => preview(extra, { frequency: "once" })).toThrow("NEEDS_REVIEW");
+    expect(() => preview(extra, { amountKrw: 200000 })).toThrow("NO_EVIDENCE");
+    expect(() => preview(extra, { excerpt: "인터넷 월 2만원" })).toThrow("NO_EVIDENCE");
+    expect(() => preview(desk, { scope: "room" })).toThrow("NEEDS_REVIEW");
+    expect(() => preview(correction, { amountKrw: 0 })).toThrow();
+    expect(() =>
+      preview(correction, {
+        excerpt: "인터넷이 월 2만 원",
+        claim: "priced",
+        amountKrw: 20000,
+        scope: "room",
+        frequency: "month",
+      }),
+    ).toThrow("NEEDS_REVIEW");
+  });
+  it("모호한 예산은 월세 단독으로 확정하지 않는다", () => {
+    const ex = structuredClone(search);
+    ex.browserRequest.source.text = "관리비 포함 월 50만 원";
+    const r = preview(ex, {
+      depositKrw: null,
+      restMinutes: null,
+      evidence: [{ field: "rent", excerpt: "월 50만 원" }],
+    });
+    expect(r.draft).toMatchObject({ basis: "unknown" });
+  });
+  it("정정 이후 명시적 포함만 추가액 0원 후보", () => {
+    const included = preview(correction, { issue: "unit", excerpt: "인터넷은 관리비에 포함돼요." });
+    if (included.task !== "answer") throw Error();
+    expect(costPatch("internet", included.draft)).toEqual({ internet: 0 });
+    const ex = structuredClone(correction);
+    ex.browserRequest.source.text = "인터넷은 관리비에 포함되지 않아요.";
+    expect(() => preview(ex, { excerpt: "인터넷은 관리비에 포함" })).toThrow("NEEDS_REVIEW");
+  });
+  it("잘라 낸 부정이나 예상과 할증을 확정 금액으로 읽지 않는다", () => {
+    for (const [raw, excerpt] of [
+      ["인터넷은 관리비에 포함 안 돼요.", "인터넷은 관리비에 포함"],
+      ["인터넷은 관리비에 미 포함이에요.", "인터넷은 관리비에 미 포함이에요."],
+      ["인터넷은 관리비에 포함돼요. 다만 따로 내는 돈도 있어요.", "인터넷은 관리비에 포함돼요."],
+      ["작년에는 인터넷이 포함됐어요.", "작년에는 인터넷이 포함됐어요."],
+    ]) {
+      const ex = structuredClone(correction);
+      ex.browserRequest.source.text = raw;
+      expect(() => preview(ex, { excerpt })).toThrow("NEEDS_REVIEW");
+    }
+    const ex = structuredClone(extra);
+    ex.browserRequest.focus = "travel";
+    ex.browserRequest.source.text = "왕복 택시 할증만 2만 원이에요.";
+    expect(() =>
+      preview(ex, {
+        field: "travel",
+        frequency: "roundTrip",
+        scope: "person",
+        excerpt: ex.browserRequest.source.text,
+      }),
+    ).toThrow("NEEDS_REVIEW");
+    const excluded = structuredClone(desk);
+    excluded.browserRequest.source.text = "책상은 미제공입니다.";
+    expect(() =>
+      preview(excluded, {
+        claim: "provided",
+        amountKrw: null,
+        excerpt: excluded.browserRequest.source.text,
+      }),
+    ).toThrow("NEEDS_REVIEW");
+  });
+  it("복합 금액과 시간을 원·분으로 대조하고 잘못 읽은 일부 자릿수는 거절", () => {
+    const ex = structuredClone(extra);
+    for (const q of ["2만 5천 원", "2만 5,000원", "2.5만 원"]) {
+      const excerpt = "방 전체 인터넷은 월 " + q + "이에요.";
+      ex.browserRequest.source.text = excerpt;
+      expect(preview(ex, { amountKrw: 25000, excerpt }).draft).toMatchObject({ amountKrw: 25000 });
+      expect(() => preview(ex, { amountKrw: 5000, excerpt })).toThrow("NO_EVIDENCE");
+    }
+    const s = structuredClone(search);
+    s.browserRequest.source.text = "집에서 1시간 30분 쉬고 싶어요.";
+    const params = {
+      depositKrw: null,
+      rentKrw: null,
+      restMinutes: 90,
+      evidence: [{ field: "restMinutes", excerpt: "1시간 30분" }],
+    };
+    expect(preview(s, params).draft).toMatchObject({ restMinutes: 90 });
+    expect(() => preview(s, { ...params, restMinutes: 30 })).toThrow("NO_EVIDENCE");
+    expect(() =>
+      preview(s, {
+        ...params,
+        restMinutes: 30,
+        evidence: [{ field: "restMinutes", excerpt: "30분" }],
+      }),
+    ).toThrow("NO_EVIDENCE");
+    s.browserRequest.source.text = "보증금 1,500만 원까지";
+    expect(() =>
+      preview(s, {
+        ...params,
+        restMinutes: null,
+        depositKrw: 5000000,
+        evidence: [{ field: "deposit", excerpt: "500만 원" }],
+      }),
+    ).toThrow("NO_EVIDENCE");
+  });
+  it("WebRTC는 허용한 이벤트만, voice 모드에는 영상 없음", () => {
+    const base: VisitRequest = {
+      requestId: "test_visit_001",
+      focus: "internet",
+      mode: "voice",
+      offerSdp: "v=0\r\nm=audio 9 TCP 0\r\nm=application 9 UDP 0",
+    };
+    const config = liveBody(base);
+    expect(config.session.model).toBe("gpt-live-1.2");
+    expect(config.session.store).toBe(false);
+    expect(config.session.client.data_channel.allowed_client_events).toEqual([
+      "session.close",
+      "session.thinking.append",
+    ]);
+    const sdp = base.offerSdp + "\r\nm=video 9 UDP 1\r\na=sendonly\r\na=rtpmap:1 H264/90000\r\n";
+    expect(() => liveBody({ ...base, offerSdp: sdp })).toThrow("MEDIA_UNSUPPORTED");
+    expect(() => liveBody({ ...base, mode: "cameraReady" })).toThrow("MEDIA_UNSUPPORTED");
+    expect(liveBody({ ...base, mode: "cameraReady", offerSdp: sdp }).transport.sdp).toBe(sdp);
+  });
+});

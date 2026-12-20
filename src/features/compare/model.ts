@@ -18,6 +18,7 @@ import type {
 
 export type Mode = "home" | "dorm" | "rent";
 export type Snapshot = {
+  study?: import("../assist/state").Study;
   decisions?: Partial<Record<1 | 2, CourseDraft>>;
   example?: boolean;
   input: ComparisonInput;
@@ -155,6 +156,9 @@ export function roomTargets(w: Snapshot) {
 export const isRoomPlan = (p: Plan, id: string) =>
   !p.id.startsWith("mix/") && p.terms.every((l) => l.kind === "rent" && l.roomId === id);
 export function deleteRoom(w: Snapshot, id: string) {
+  if (w.study?.walks) delete w.study.walks[id];
+  if (w.study?.visits) delete w.study.visits[id];
+  if (w.study?.windows) delete w.study.windows[id];
   const { input } = w;
   input.rent.choices = input.rent.choices.filter((r) => r.id !== id);
   input.plans = input.plans.filter((p) => !isRoomPlan(p, id));
@@ -176,7 +180,27 @@ export function saveRoom(w: Snapshot, room: RentalChoice, standalone: boolean, t
   const { input } = w;
   const index = input.rent.choices.findIndex((r) => r.id === room.id);
   if (index < 0) input.rent.choices.push(room);
-  else input.rent.choices[index] = room;
+  else {
+    const previous = input.rent.choices[index];
+    if (
+      w.study?.windows &&
+      (previous.areaCode !== room.areaCode ||
+        previous.rentKrw !== room.rentKrw ||
+        previous.depositKrw !== room.depositKrw ||
+        JSON.stringify([previous.source, previous.post]) !==
+          JSON.stringify([room.source, room.post]))
+    )
+      delete w.study.windows[room.id];
+    if (
+      w.study?.walks &&
+      (previous.areaCode !== room.areaCode ||
+        previous.dailyMin !== room.dailyMin ||
+        JSON.stringify([previous.source, previous.journey]) !==
+          JSON.stringify([room.source, room.journey]))
+    )
+      delete w.study.walks[room.id];
+    input.rent.choices[index] = room;
+  }
   let plan = input.plans.find((p) => isRoomPlan(p, room.id));
   if (!plan) {
     plan = { id: "rent/" + room.id, terms: bothTerms(room.id) };
@@ -285,7 +309,9 @@ export function rowName({ terms }: Pick<CostRow, "terms">, input: ComparisonInpu
 }
 
 type Action =
+  | { type: "startWithRoom"; value: Snapshot }
   | { type: "decisionDemo"; value: Snapshot }
+  | { type: "studyDemo"; value: Snapshot; pair: Pair }
   | { type: "scenario"; key: string }
   | { type: "pair"; pair: Pair }
   | { type: "termPair"; pair: Pair }
@@ -316,6 +342,16 @@ function commit(state: State, saved: Snapshot): State {
 
 export function reducer(state: State, action: Action): State {
   switch (action.type) {
+    case "startWithRoom":
+      return { ...initialState, screen: "schedule", draft: action.value };
+    case "studyDemo":
+      return {
+        ...initialState,
+        screen: "result",
+        demo: true,
+        saved: action.value,
+        pairs: { "": action.pair },
+      };
     case "decisionDemo":
       return { ...initialState, screen: "result", saved: action.value, demo: true, scenario: "1" };
     case "scenario":

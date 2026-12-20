@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { RouteButton } from "@/features/mobility/route-button";
+import { BusFarePicker } from "@/features/mobility/campus-route";
 import { Footprints } from "lucide-react";
 import {
   Add,
@@ -43,7 +44,9 @@ export function TripFields({
             ariaLabel={label + " 왕복비"}
             value={trip.dailyKrw}
             required={required}
-            onValue={(dailyKrw) => update({ ...trip, dailyKrw, walking: undefined })}
+            onValue={(dailyKrw) =>
+              update({ ...trip, dailyKrw, walking: undefined, bus: undefined })
+            }
           />
           <Numeric
             label="왕복 시간"
@@ -55,13 +58,14 @@ export function TripFields({
           />
         </div>
       )}
+      {!trip.journey && <BusFarePicker trip={trip} update={update} />}
       {walk && !trip.journey && (
         <Button
           variant="secondary"
           className="self-start"
           size="sm"
           aria-pressed={!!trip.walking}
-          onClick={() => update({ ...trip, dailyKrw: 0, walking: !trip.walking })}
+          onClick={() => update({ ...trip, dailyKrw: 0, walking: !trip.walking, bus: undefined })}
         >
           <Footprints />
           걸어서 등교 · 0원
@@ -265,6 +269,7 @@ export function RouteFields({
                 ...route,
                 dailyKrw: null,
                 walking: undefined,
+                bus: undefined,
                 pass: checked
                   ? (previous ?? { months: [], monthlyKrw: null, regularKrw: route.dailyKrw })
                   : undefined,

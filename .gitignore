@@ -1,5 +1,7 @@
 node_modules/
 .next/
+.room-cache/
+public/ocr/
 out/
 coverage/
 playwright-report/

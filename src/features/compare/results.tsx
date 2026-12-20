@@ -15,6 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { Button, Toggle } from "@/components/ui/button";
+import { StudyLinks } from "../assist/launch";
 import { Select } from "@/components/ui/fields";
 import { terms } from "@/domain/calendar";
 import { sum } from "@/domain/amounts";
@@ -30,6 +31,7 @@ import { Shuttle } from "./campus";
 import { Analysis, type Preferences } from "@/features/mobility/analysis";
 import { RouteButton, routeScope, type Target } from "@/features/mobility/route-button";
 import { PlanningTools } from "@/features/planning/tools";
+import { MissingRoomCosts } from "@/features/rooms/missing-costs";
 import type { Planning } from "@/features/planning/state";
 
 type Actions = RoomActions & {
@@ -39,6 +41,7 @@ type Actions = RoomActions & {
   explore: () => void;
   add: () => void;
   showPublic: () => void;
+  showBoard: () => void;
   info: () => void;
 };
 type Props = Actions & {
@@ -71,8 +74,12 @@ function QuickConditions({
   change,
   edit,
   explore,
+  showBoard,
   add,
-}: Pick<Props, "input" | "areas" | "change" | "edit" | "explore" | "add" | "configured"> & {
+}: Pick<
+  Props,
+  "input" | "areas" | "change" | "edit" | "explore" | "showBoard" | "add" | "configured"
+> & {
   rows: CostRow[];
 }) {
   const involved = terms.filter((t) => input.plans.some((p) => p.terms[t - 1].kind === "dorm"));
@@ -171,7 +178,11 @@ function QuickConditions({
       )}
       <div className="rule-line" />
       <div className="substack">
-        <Button onClick={explore}>
+        <Button onClick={showBoard} aria-haspopup="dialog">
+          <House />
+          최근 자취방 보기
+        </Button>
+        <Button variant="outline" onClick={explore}>
           <MapPinned />
           자취 지역 찾기
         </Button>
@@ -290,6 +301,14 @@ export function Results({
           수정 중 · {error} 마지막으로 확인한 조건을 표시하고 있어요.
         </p>
       )}
+      {rows.some((r) => r.terms.some((l) => l.kind === "rent")) && (
+        <StudyLinks
+          multiple={rows.filter((r) => r.terms.some((l) => l.kind === "rent")).length >= 2}
+        />
+      )}
+      {partial && (
+        <MissingRoomCosts input={input} rows={rows} areas={areas} change={actions.change} />
+      )}
       {alternatives.length > 0 && (
         <section className="card stack">
           <div className="row">
@@ -368,6 +387,11 @@ export function Results({
                             leg.kind === "rent" &&
                             input.rent.choices.some((r) => r.id === leg.roomId && r.notice),
                         ) && <small>공공임대 가정</small>}
+                        {row.terms.some(
+                          (leg) =>
+                            leg.kind === "rent" &&
+                            input.rent.choices.some((r) => r.id === leg.roomId && r.post),
+                        ) && <small>학교 게시글 참고</small>}
                         {row.terms.some(
                           (leg) =>
                             leg.kind === "rent" &&

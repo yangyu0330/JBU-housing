@@ -23,6 +23,7 @@ export function AreaDetail({
   select,
   close,
   savedRides,
+  selectionIssue,
 }: {
   area: Area;
   group: AreaSummary;
@@ -31,6 +32,7 @@ export function AreaDetail({
   select: (r: RentalChoice, blank?: boolean) => void;
   close: () => void;
   savedRides?: React.ReactNode;
+  selectionIssue?: string;
 }) {
   const [limit, setLimit] = useState(10);
   const jump = useContext(DecisionLinks);
@@ -57,6 +59,11 @@ export function AreaDetail({
   return (
     <Modal title={area.name} onClose={close}>
       <div className="stack">
+        {selectionIssue && (
+          <p className="warn" role="alert">
+            {selectionIssue}
+          </p>
+        )}
         <div className="note substack">
           <strong>
             {group.count}건 · {samples[group.band]}
@@ -87,7 +94,7 @@ export function AreaDetail({
             보증금 {shortWon(mode.depositKrw)} / 월세 {shortWon(mode.rentKrw)}
           </p>
           {months ? (
-            <Button onClick={() => roomFor()}>
+            <Button disabled={!!selectionIssue} onClick={() => roomFor()}>
               대표 조합 참고 <ArrowRight />
             </Button>
           ) : (
@@ -108,7 +115,13 @@ export function AreaDetail({
         )}
         <Fold title="개별 거래 선택" subtitle={deals.length + "건"}>
           {deals.slice(0, limit).map((deal) => (
-            <button type="button" className="deal-row" key={deal.id} onClick={() => roomFor(deal)}>
+            <button
+              type="button"
+              className="deal-row"
+              disabled={!!selectionIssue}
+              key={deal.id}
+              onClick={() => roomFor(deal)}
+            >
               <span>
                 <strong>
                   {shortWon(deal.depositKrw)} / {shortWon(deal.rentKrw)} · {deal.sqm}㎡
@@ -134,6 +147,7 @@ export function AreaDetail({
         </Fold>
         <Button
           variant="outline"
+          disabled={!!selectionIssue}
           onClick={() => select({ ...newRoom(uniqueId("room")), areaCode: area.areaCode }, true)}
         >
           <PenLine />

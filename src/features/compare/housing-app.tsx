@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { CircleAlert, RefreshCw } from "lucide-react";
+import { AssistLink, type Page } from "../assist/launch";
+import { studentDemo } from "../assist/visit-math";
 import { Button } from "@/components/ui/button";
 import { Confirmation } from "@/components/ui/dialog";
 import { rules, snapshotPath } from "@/config";
@@ -15,6 +18,7 @@ import {
   type Snapshot,
   copyName,
   deleteRoom,
+  freshInput,
   initialState,
   manualSource,
   newRoom,
@@ -33,12 +37,16 @@ import { CandidateFilters, usePreferences } from "@/features/mobility/analysis";
 import { ScheduleContext } from "@/features/mobility/route-button";
 import { usePlanning } from "@/features/planning/state";
 import { PublicNotices } from "@/features/planning/notices";
+import type { RouteView } from "@/lib/route-offers";
+import { RoomBoard, type BoardTab } from "@/features/rooms/room-board";
+import { useRoomAlerts } from "@/features/rooms/use-room-alerts";
 import { DecisionLinks, type View } from "../decision/navigation";
 import { DecisionPanel } from "../decision/decision-panel";
 import { AreaRides } from "../decision/area-rides";
 import { decisionExample } from "../decision/example";
 import type { PickDeal } from "../decision/fallback-panel";
 
+const Assistant = dynamic(() => import("../assist/assistant"), { ssr: false });
 type Download =
   { status: "loading" | "error" | "version"; data: null } | { status: "ready"; data: RentalData };
 function useRentals() {
@@ -106,7 +114,7 @@ function validateResult(w: Snapshot, data: RentalData | null) {
 }
 
 type Confirm = { title: string; description: string; action: string; run: () => void };
-export function HousingApp() {
+export function HousingApp({ startNearBus }: { startNearBus?: RouteView }) {
   const [decision, setDecision] = useState<View>({ term: 1 });
   const [quote, setQuote] = useState<Snapshot>();
   const [state, dispatch] = useReducer(reducer, initialState);
@@ -115,6 +123,18 @@ export function HousingApp() {
   const [confirm, setConfirm] = useState<Confirm>();
   const [info, setInfo] = useState(false);
   const [notices, setNotices] = useState(false);
+  const [board, setBoard] = useState<BoardTab | false>(startNearBus ? "route" : false);
+  const alerts = useRoomAlerts(!!board);
+  const [assistant, assist] = useState<Page>();
+  const [areaSeed, setSeed] = useState<Snapshot>();
+  const [areaRevision, refreshExplorer] = useState(0);
+  function startStudy() {
+    setProblem("");
+    setBoard(false);
+    setSeed(undefined);
+    dispatch({ type: "studyDemo", value: studentDemo(data), pair: ["rent/near", "rent/far"] });
+    assist("week");
+  }
   const [editor, setEditor] = useState<RoomDraft>();
   const [problem, setProblem] = useState("");
   const [roomProblem, setRoomProblem] = useState("");
@@ -201,7 +221,8 @@ export function HousingApp() {
     if (state.screen === "start") return;
     setConfirm({
       title: "입력한 조건을 지울까요?",
-      description: "비교 계획과 저장한 방을 모두 지우고 첫 화면으로 돌아가요.",
+      description:
+        "비교 계획과 저장한 방을 지우고 첫 화면으로 돌아가요. 이 브라우저의 찜은 유지해요.",
       action: "지우기",
       run: () => {
         setProblem("");
@@ -213,6 +234,9 @@ export function HousingApp() {
         setQuote(undefined);
         planning.reset();
         setNotices(false);
+        setBoard(false);
+        assist(undefined);
+        setSeed(undefined);
         dispatch({ type: "reset" });
         if (status === "loading") retry();
       },
@@ -244,19 +268,25 @@ export function HousingApp() {
     room.name = "자취방 " + ((w?.input.rent.choices.length ?? 0) + 1);
     setEditor({ room, blank: true });
   }
-  function pick(room: RentalChoice, blank = false) {
+  function pick(room: RentalChoice, blank = false, seed?: Snapshot) {
     setRoomProblem("");
     const existing = w!.input.rent.choices.find(
       (r) => r.areaCode === room.areaCode && r.source.kind !== "manual",
     );
-    if (!existing || blank) return setEditor({ room, blank });
+    if (!existing || blank) {
+      setSeed(seed);
+      return setEditor({ room, blank });
+    }
     const name = roomLabel(existing, areas);
     setConfirm({
       title: name + " 거래를 교체할까요?",
       description:
         "새 거래로 바꾸면 기존 방의 개별 관리비와 경로가 초기화돼요. 두 조건을 함께 보려면 기존 방에서 조건 복사를 사용하세요.",
       action: "교체",
-      run: () => setEditor({ room: { ...room, id: existing.id }, replacing: true }),
+      run: () => {
+        setSeed(seed);
+        setEditor({ room: { ...room, id: existing.id }, replacing: true });
+      },
     });
   }
   const pickDeal: PickDeal = (room, target, filter) => {
@@ -277,6 +307,11 @@ export function HousingApp() {
     });
   };
   function jump(view: View) {
+    if (assistant) {
+      assist(undefined);
+      setSeed(undefined);
+      setBoard(false);
+    }
     setDecision(view);
     if (state.screen === "areas") dispatch({ type: "back" });
     requestAnimationFrame(() =>
@@ -294,7 +329,7 @@ export function HousingApp() {
     targets: string[],
     relink: boolean,
   ) {
-    const next = structuredClone(quote ?? w!);
+    const next = structuredClone(quote ?? areaSeed ?? w ?? freshInput());
     if (editor?.decisionTarget && !targets.includes(editor.decisionTarget)) {
       setRoomProblem("선택한 미선발 대안에 연결하려면 해당 계획을 체크해 주세요.");
       return;
@@ -304,9 +339,26 @@ export function HousingApp() {
       next.input.common = next.input.common?.map((b) =>
         b.roomId === room.id ? { label: b.label, krw: b.krw } : b,
       );
+    if (editor?.replacing) {
+      if (next.study?.visits) delete next.study.visits[room.id];
+      if (next.study?.walks) delete next.study.walks[room.id];
+      if (next.study?.windows) delete next.study.windows[room.id];
+    }
     const planId = saveRoom(next, room, standalone, targets);
+    if (!w) {
+      dispatch({ type: "startWithRoom", value: next });
+      assist(undefined);
+      setSeed(undefined);
+      setBoard(false);
+      setEditor(undefined);
+      setRoomProblem("");
+      return;
+    }
     const apply = !state.draft;
     if (!write(next, apply)) return;
+    assist(undefined);
+    setSeed(undefined);
+    setBoard(false);
     if (quote) {
       setQuote(undefined);
       jump({ ...decision, tab: "history", prefer: editor?.decisionTarget?.split("@")[0] });
@@ -340,15 +392,29 @@ export function HousingApp() {
     removeRoom,
     add,
     showPublic: () => setNotices(true),
+    showBoard: () => setBoard("route"),
   };
   function back() {
+    if (
+      state.screen === "schedule" &&
+      !state.saved &&
+      !state.history.length &&
+      w?.input.rent.choices.length
+    ) {
+      reset();
+      return;
+    }
     setProblem("");
     setNotice("");
     dispatch({ type: "back" });
   }
   const loading = status === "loading";
   const start = state.screen === "start";
-  return (
+  function openAssistant(page: Page) {
+    setProblem("");
+    assist(page);
+  }
+  const content = (
     <DecisionLinks value={state.saved && !state.draft ? jump : null}>
       <ScheduleContext value={w?.input.schedule}>
         <div className={start ? "surface start" : "surface"}>
@@ -359,6 +425,13 @@ export function HousingApp() {
             reset={reset}
             info={() => setInfo(true)}
           />
+          {!!alerts.watch?.events.length && !board && (
+            <div className="wrap room-alert-banner" role="status">
+              <Button variant="secondary" onClick={() => setBoard("alerts")} aria-haspopup="dialog">
+                맞춤 알림 {alerts.watch.events.length}건 보기
+              </Button>
+            </div>
+          )}
           {(status === "error" || status === "version") && !start && (
             <div className="wrap">
               <div className="warn data-warn" role="alert">
@@ -383,6 +456,7 @@ export function HousingApp() {
           )}
           {start && (
             <Start
+              showBoard={actions.showBoard}
               decisionDemo={() => {
                 setDecision({ term: 1, tab: "cost" });
                 dispatch({ type: "decisionDemo", value: decisionExample() });
@@ -450,6 +524,8 @@ export function HousingApp() {
           )}
           {w && state.screen === "areas" && (
             <Explorer
+              key={areaRevision}
+              showBoard={actions.showBoard}
               savedRides={
                 state.saved && !state.draft && view && comparison
                   ? (areaCode) => (
@@ -549,16 +625,76 @@ export function HousingApp() {
               }}
             />
           )}
-          {editor && w && (
+          {board && (
+            <RoomBoard
+              initial={board}
+              routeView={startNearBus}
+              alerts={alerts}
+              close={() => setBoard(false)}
+              rooms={w?.input.rent.choices ?? []}
+              choose={(room, blank) => {
+                setRoomProblem("");
+                setEditor({
+                  room,
+                  blank,
+                  quick:
+                    !room.imported?.months ||
+                    room.imported.months === 12 ||
+                    room.imported.months > 36,
+                });
+              }}
+            />
+          )}
+          {assistant && (
+            <Assistant
+              key={String(!!w)}
+              entry={assistant}
+              workspace={w}
+              data={data}
+              pair={state.pairs[state.scenario]}
+              setPair={(pair) => {
+                if (state.saved && !state.draft) dispatch({ type: "pair", pair });
+              }}
+              scenario={state.scenario}
+              problem={problem}
+              pick={(room, seed, blank) => {
+                if (w) return pick(room, blank, seed);
+                setRoomProblem("");
+                setSeed(seed);
+                setEditor({ room, quick: true, blank });
+              }}
+              save={(next) => {
+                if (!w) {
+                  setBoard(false);
+                  assist(undefined);
+                  dispatch({ type: "startWithRoom", value: next });
+                  return true;
+                }
+                const saved = write(next);
+                if (saved && state.screen === "areas" && next.input.filter !== w.input.filter)
+                  refreshExplorer((n) => n + 1);
+                return saved;
+              }}
+              close={() => {
+                assist(undefined);
+                setProblem("");
+                setSeed(undefined);
+              }}
+              demo={state.demo && !!w?.input.rent.choices.find((r) => r.id === "far")}
+              startDemo={startStudy}
+            />
+          )}
+          {editor && (w || board || areaSeed) && (
             <RoomEditor
               {...editor}
               parentError={roomProblem}
-              workspace={quote ?? w}
+              workspace={quote ?? areaSeed ?? w ?? freshInput()}
               areas={areas}
               save={save}
               close={() => {
                 setEditor(undefined);
                 setQuote(undefined);
+                setSeed(undefined);
                 setRoomProblem("");
               }}
             />
@@ -577,4 +713,5 @@ export function HousingApp() {
       </ScheduleContext>
     </DecisionLinks>
   );
+  return <AssistLink value={{ open: openAssistant }}>{content}</AssistLink>;
 }

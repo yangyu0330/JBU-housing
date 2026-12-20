@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { Button, Toggle } from "@/components/ui/button";
+import { Launch } from "../assist/launch";
 import { Fold, validate, reveal } from "@/components/ui/fields";
 import { Modal } from "@/components/ui/dialog";
 import { type MarkerGroup, groupMarkers, summarize } from "@/domain/deals";
@@ -28,6 +29,7 @@ type Props = {
   filtered: Filtered | null;
   back: () => void;
   add: () => void;
+  showBoard: () => void;
   select: (r: RentalChoice, blank?: boolean) => void;
   loading: boolean;
 };
@@ -39,6 +41,7 @@ export function Explorer({
   back,
   select,
   add,
+  showBoard,
   loading,
   candidates,
   savedRides,
@@ -122,7 +125,15 @@ export function Explorer({
           직접 입력
         </Button>
       </div>
-      <h1>자취 지역 찾기</h1>
+      <div className="row wrap-row">
+        <h1>자취 지역 찾기</h1>
+        <Button variant="outline" size="sm" aria-haspopup="dialog" onClick={showBoard}>
+          최근 자취방 보기
+        </Button>
+      </div>
+      <Launch page="areas" small>
+        AI 동네 추천 지도
+      </Launch>
       <div className="card stack" ref={ref}>
         <Fold
           title={

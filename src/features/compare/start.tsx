@@ -14,6 +14,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Launch } from "../assist/launch";
 import { Modal } from "@/components/ui/dialog";
 import { Campus } from "./campus";
 import { schoolUrl, campusPoint } from "@/config/shuttles";
@@ -22,6 +23,7 @@ import { checkedOn, lhList } from "@/config/public-housing";
 import index from "@/config/rent-index-202611.json";
 import { attendance, weekdays } from "@/domain/calendar";
 import { dateLabel, shortWon } from "@/lib/format";
+import { goyangBoard } from "@/lib/room-posts";
 import type { ComparisonInput, RentalData } from "@/domain/types";
 
 export function Header({
@@ -78,12 +80,14 @@ export function Header({
 }
 
 export function Start({
+  showBoard,
   decisionDemo,
   begin,
   info,
   data,
 }: {
   begin: (demo: boolean) => void;
+  showBoard: () => void;
   decisionDemo: () => void;
   info: () => void;
   data: RentalData | null;
@@ -125,13 +129,21 @@ export function Start({
           <Button size="lg" onClick={() => begin(false)}>
             내 조건으로 비교하기 <ArrowRight />
           </Button>
-          <Button size="lg" variant="outline" onClick={() => begin(true)}>
-            <Play className="play" />주 4일 학생 예시 보기
+          <Button size="lg" variant="outline" onClick={showBoard} aria-haspopup="dialog">
+            <House /> 최근 자취방 보기
           </Button>
-          <Button variant="secondary" className="decision-start" onClick={decisionDemo}>
-            <Play />
-            수강신청 전 주거 선택 예시
-          </Button>
+          <Launch page="areas" className="ai-start">
+            AI로 자취방 고르기
+          </Launch>
+          <div className="intro-examples">
+            <Button size="sm" variant="ghost" onClick={() => begin(true)}>
+              <Play className="play" />주 4일 학생 예시 보기
+            </Button>
+            <Button size="sm" variant="ghost" className="decision-start" onClick={decisionDemo}>
+              <Play />
+              수강신청 전 주거 선택 예시
+            </Button>
+          </div>
           <small>
             <LockKeyhole />
             비교 조건은 새로고침하면 사라져요.
@@ -230,6 +242,13 @@ export function Sources({
             <House />
             자취와 월세
           </h3>
+          <p>
+            <a href={goyangBoard} target="_blank" rel="noreferrer">
+              중부대 고양 하숙·자취 게시판
+            </a>
+            의 최근 90일 모집 글에서 확인한 가격은 작성자가 제시한 금액이에요. 공실이나 학교의
+            추천을 뜻하지 않아요. 찜은 이 브라우저에 글 번호만 남겨요.
+          </p>
           <p>
             고양시 덕양구·일산동구와 양주시에서 2025.12.19~2026.12.18에 계약한 10~33㎡ 주택
             1,721건을 살펴봐요. 기간은 공개된 계약 연월의 차이예요. 실제 납부 횟수와 공실 여부는

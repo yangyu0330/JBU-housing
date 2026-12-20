@@ -66,8 +66,15 @@ export function summary(result: Comparison, input: ComparisonInput, areas: Area[
       gap: 0,
     };
   const gap = second.annualKrw! - best.annualKrw!;
+  const sourceId = (row: CostRow) => {
+    const [one, two] = row.terms;
+    if (one.kind !== "rent" || two.kind !== "rent" || one.roomId !== two.roomId) return;
+    return input.rent.choices.find((room) => room.id === one.roomId)?.post?.id;
+  };
+  const bestPost = sourceId(best);
+  const samePost = result.rows.length === 2 && bestPost && bestPost === sourceId(second);
   return {
-    lead: particle(name(best)) + " " + name(second) + "보다",
+    lead: samePost ? particle(name(best)) : particle(name(best)) + " " + name(second) + "보다",
     highlight: "연 " + spokenWon(gap) + " 저렴해요",
     gap,
   };

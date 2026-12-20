@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { NoticesPanel } from "@/features/rooms/notices-panel";
+import { useNotices } from "@/features/rooms/use-public-data";
 import { ExternalLink } from "lucide-react";
 import { Button, Toggle } from "@/components/ui/button";
 import { CheckField, Select } from "@/components/ui/fields";
@@ -94,6 +96,7 @@ function NoticeCard({
   );
 }
 export function PublicNotices({ close, choose }: Props) {
+  const latest = useNotices();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -108,7 +111,9 @@ export function PublicNotices({ close, choose }: Props) {
   const [hide, setHide] = useState(false);
   const notices = publicHousing.filter(
     (n) =>
-      (filter === "전체" || n.region === filter) && (!hide || noticeStage(n, now) !== "접수 종료"),
+      !latest.data?.items.some((item) => item.id === n.id) &&
+      (filter === "전체" || n.region === filter) &&
+      (!hide || noticeStage(n, now) !== "접수 종료"),
   );
   return (
     <Modal title="공공임대 공고" onClose={close} wide>
@@ -133,7 +138,8 @@ export function PublicNotices({ close, choose }: Props) {
         <CheckField checked={hide} onCheck={setHide}>
           접수 종료 공고 숨기기
         </CheckField>
-        <small>수록한 공고 {notices.length}건 · 실시간 목록이 아니며 실거래 건수와 별개예요.</small>
+        <NoticesPanel source={latest} choose={choose} city={filter} hideEnded={hide} />
+        <small>수록한 공고 {notices.length}건 · 별도로 정리한 계약 조건과 과거 사례예요.</small>
         {!notices.length && (
           <p className="note">
             이 조건에 맞는 수록 공고가 없어요. 종료된 사례를 보거나 LH 최신 목록을 확인해 보세요.

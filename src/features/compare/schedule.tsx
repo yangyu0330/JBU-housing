@@ -90,6 +90,29 @@ export function Weekdays({
         <span className="accent">연 {calendar.days}일</span>
       </div>
       {picks(schedule.weekdays, false)}
+      {!short && !schedule.secondWeekdays && (
+        <div className="segmented day-presets" role="group" aria-label="등교 요일 빠른 선택">
+          {[
+            { label: "화~목", days: [2, 3, 4] },
+            { label: "월~목", days: [1, 2, 3, 4] },
+            { label: "월~금", days: [1, 2, 3, 4, 5] },
+          ].map(({ label, days }) => (
+            <Toggle
+              key={label}
+              size="sm"
+              pressed={schedule.weekdays.join() === days.join()}
+              onClick={() => {
+                if (schedule.weekdays.join() !== days.join())
+                  modify(false, (s) => {
+                    s.weekdays = days;
+                  });
+              }}
+            >
+              {label} · 주 {days.length}일
+            </Toggle>
+          ))}
+        </div>
+      )}
       {schedule.secondWeekdays && (
         <>
           <strong>2학기 등교 요일</strong>
