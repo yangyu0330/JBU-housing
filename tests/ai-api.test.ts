@@ -448,6 +448,82 @@ describe("응답 구조와 증거", () => {
       await expect(providerBody(ex.browserRequest)).rejects.toThrow("INVALID_INPUT");
     }
   });
+  it("방 전체 월 관리비와 실비 정산, 특정 월의 할인 금액을 구분한다", () => {
+    const ex = structuredClone(extra);
+    ex.browserRequest.focus = "bills";
+    const bills = (text: string, amountKrw: number) => {
+      ex.browserRequest.source.text = text;
+      return preview(ex, {
+        field: "bills",
+        excerpt: text,
+        amountKrw,
+        claim: "priced",
+        frequency: "month",
+        scope: "room",
+      });
+    };
+    expect(bills("호실 전체 관리비는 월 6만 3천 원입니다.", 63000).draft).toMatchObject({
+      amountKrw: 63000,
+    });
+    expect(() => bills("방 전체 관리비는 월 5만 원에 수도 요금은 실비 정산입니다.", 50000)).toThrow(
+      "NEEDS_REVIEW",
+    );
+    expect(() => bills("방 전체 관리비는 3월만 4만 원이에요.", 40000)).toThrow("NEEDS_REVIEW");
+    expect(() =>
+      bills("방 전체 관리비는 매월 4만 원이고 난방비는 사용량에 따라 내요.", 40000),
+    ).toThrow("NEEDS_REVIEW");
+  });
+  it("예산 숫자만 인용하면 바로 앞의 원문 대상만 복원하며 뒤바뀐 비용은 거절한다", () => {
+    const ex = structuredClone(search);
+    ex.browserRequest.source.text =
+      "보증금은 최대 350만 원, 월세만 48만 원 이하. 통학 편도 40분 이내가 필수야.";
+    const props = {
+      depositKrw: 3500000,
+      rentKrw: 480000,
+      restMinutes: null,
+      doorMinutes: 40,
+      doorPriority: "required",
+      evidence: [
+        { field: "deposit", excerpt: "350만 원" },
+        { field: "rent", excerpt: "48만 원" },
+        { field: "doorMinutes", excerpt: "40분" },
+      ],
+    };
+    expect(preview(ex, props).draft).toMatchObject({
+      evidence: [
+        { excerpt: "보증금은 최대 350만 원" },
+        { excerpt: "월세만 48만 원" },
+        { excerpt: "통학 편도 40분" },
+      ],
+    });
+    expect(() => preview(ex, { ...props, depositKrw: 480000, rentKrw: 3500000 })).toThrow(
+      "NO_EVIDENCE",
+    );
+  });
+  it("하루 왕복은 한 사람의 총액 확인을 요구하고 주간·다인 합계는 제외한다", () => {
+    const ex = structuredClone(extra);
+    ex.browserRequest.focus = "travel";
+    const fare = (text: string, amountKrw: number) => {
+      ex.browserRequest.source.text = text;
+      return preview(ex, {
+        field: "travel",
+        excerpt: text,
+        amountKrw,
+        claim: "priced",
+        frequency: "roundTrip",
+        scope: "unknown",
+        issue: "scope",
+      });
+    };
+    expect(fare("하루 왕복 교통비는 4,800원입니다.", 4800).draft).toMatchObject({
+      issue: "none",
+      scope: "unknown",
+    });
+    expect(() => fare("주 3일 왕복 교통비가 모두 15,900원이에요.", 15900)).toThrow();
+    expect(() =>
+      fare("하루 왕복 버스비 6,000원은 어른과 아이 둘 다 합친 금액입니다.", 6000),
+    ).toThrow();
+  });
   it("모호한 예산은 월세 단독으로 확정하지 않는다", () => {
     const ex = structuredClone(search);
     ex.browserRequest.source.text = "관리비 포함 월 50만 원";
